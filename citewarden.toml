@@ -1,0 +1,33 @@
+# What Citewarden watches for you. Edit freely.
+
+[watch]
+topics = [
+  "prompt injection attacks on LLM agents",
+  "retrieval-augmented generation evaluation",
+  "tool-using language model agents safety",
+]
+# papers scoring at or above this (0-10) are kept and get notes
+triage_threshold = 6
+# how many new candidates to look at per query
+max_results_per_query = 8
+# if fewer than this many candidates are found, the agent re-plans with broader queries (once)
+min_candidates = 5
+
+[schedule]
+# daily unattended run (24h clock, local time). Empty string disables it.
+daily_at = "07:30"
+# watch the inbox/ folder for new alert emails, transcripts, PDFs
+inbox_poll_seconds = 10
+
+[budgets]
+# hard limits per run, enforced by the policy engine
+max_tool_calls = 300
+max_llm_calls = 60
+max_cost_usd = 0.50
+max_run_seconds = 900
+
+[autonomy]
+# Irreversible actions (send email, delete or overwrite library items) ALWAYS go to the
+# approval queue. These rules cannot be relaxed from config: they are enforced in code.
+# Email recipient allow-list is OWNER_EMAIL from .env, nothing else.
+brief_weekday = "Fri"
