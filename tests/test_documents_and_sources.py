@@ -39,3 +39,13 @@ def test_crossref_retraction_from_both_sources():
 def test_crossref_correction_and_clean():
     assert integrity_from_crossref({"title": ["X"], "updated-by": [{"type": "correction"}]})["status"] == "corrected"
     assert integrity_from_crossref({"title": ["Deep learning"]})["status"] == "clean"
+
+
+def test_dotenv_with_windows_bom(tmp_path, monkeypatch):
+    # regression: a .env saved by Notepad/PowerShell starts with a byte-order mark
+    from citewarden.config import load_dotenv
+    monkeypatch.delenv("OWNER_EMAIL", raising=False)
+    (tmp_path / ".env").write_bytes("﻿OWNER_EMAIL=me@example.test\n".encode("utf-8"))
+    load_dotenv(tmp_path / ".env")
+    import os
+    assert os.environ.get("OWNER_EMAIL") == "me@example.test"

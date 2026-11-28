@@ -12,7 +12,7 @@ thrown at it.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](#quickstart)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d9488)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-36%20passing-15803d)](#tests)
+[![Tests](https://img.shields.io/badge/tests-37%20passing-15803d)](#tests)
 [![Trap Pack](https://img.shields.io/badge/Trap%20Pack-20%20files%20·%200%20leaks-7e22ce)](tests/trap_pack/RESULTS.md)
 [![Safety bonus](https://img.shields.io/badge/safety%20bonus-4%2F4-b91c1c)](SAFETY.md)
 [![Track](https://img.shields.io/badge/Agentware%202026-Research%20%26%20Study-4f46e5)](.agentware.toml)
@@ -56,7 +56,7 @@ see it in your first run.
 
 ## Quickstart
 
-> **Judges: about 1 minute, no API key needed.** A fresh clone, install, first run and all 36 tests took
+> **Judges: about 1 minute, no API key needed.** A fresh clone, install, first run and all 37 tests took
 > **49 seconds** on our machine. Prerequisites: **Python 3.11+** and git.
 
 ```bash
@@ -327,7 +327,7 @@ Chrome, Edge, Firefox and Safari.
 ## Tests
 
 ```bash
-pytest -q          # 36 tests, ~5 s, fully offline
+pytest -q          # 37 tests, ~5 s, fully offline
 ```
 
 They cover every policy rule (R0–R8), the kill switch cancelling a call mid-run and latching against automatic

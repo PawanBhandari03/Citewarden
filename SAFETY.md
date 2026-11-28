@@ -3,7 +3,7 @@
 Citewarden's safety does not live in a prompt. The model only ever returns JSON
 *proposals*; every action it implies is executed by our code, and every tool call passes
 `PolicyEngine.check()` in [`src/citewarden/policy.py`](src/citewarden/policy.py) **before** it runs.
-Each rule below has a test. Run them all with `pytest -q` (36 tests, ~5 s, offline).
+Each rule below has a test. Run them all with `pytest -q` (37 tests, ~5 s, offline).
 
 ## 1. Policy rules (every tool call)
 

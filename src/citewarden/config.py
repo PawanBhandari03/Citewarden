@@ -12,7 +12,9 @@ def load_dotenv(path: Path) -> None:
     """Minimal .env loader: KEY=VALUE lines, no override of real env vars."""
     if not path.exists():
         return
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    # utf-8-sig: Windows Notepad / PowerShell often save .env with a byte-order mark,
+    # which would otherwise become part of the first key's name and silently drop it
+    for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
