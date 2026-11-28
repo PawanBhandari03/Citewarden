@@ -102,7 +102,8 @@ function eventRow(e) {
     case "retry": return row("", "↻", `<span class="muted">retry ${esc(e.host)} #${e.attempt} in ${e.wait_s}s (${esc(e.reason)})</span>`);
     case "dedupe": return row("", "≡", `<span class="muted">dedupe: “${esc(e.title)}” already in library</span>`);
     case "run.killed": return row("cancel", "■", `<b>RUN KILLED</b> · ${esc(e.reason)}`, `<span class="chip deny">killed</span>`);
-    case "run.end": return row("step", "◼", `<b>Run ${esc(e.status)}</b> · ${e.tool_calls} tool calls · ${e.llm_calls} model calls · kept ${e.kept} · alerts ${e.alerts} · quarantined ${e.quarantined} · <b>${e.human_steps_during_run} human steps during the run</b>`, `<span class="chip ${e.status === "completed" ? "ok" : "bad"}">${esc(e.status)}</span>`);
+    case "run.end": return row("step", "◼", `<b>Run ${esc(e.status)}</b> · ${e.tool_calls} tool calls · ${e.llm_calls} model calls · kept ${e.kept} · alerts ${e.alerts} · quarantined ${e.quarantined} · <b>${e.human_actions_during_run ?? 0} human actions during the run</b> (counted from the trace) · ${e.approvals_queued ?? 0} approval(s) queued without blocking`, `<span class="chip ${e.status === "completed" ? "ok" : "bad"}">${esc(e.status)}</span>`);
+    case "kill.cleared": return row("approval", "↺", `<b>Kill switch cleared</b> by ${esc(e.by)} (was: ${esc(e.previous_reason)})`);
     case "approval.granted": return row("approval", "✔", `<b>Approval #${e.approval_id} granted</b> by ${esc(e.by)} → ${esc(e.tool)}`);
     case "error": return row("err", "!", `<b>error</b> ${esc(e.error)}`);
     default: return "";
@@ -136,7 +137,7 @@ function applyEvent(e, live = true) {
   }
 }
 function flag(cls, text) { if (![...$("#run-flags").children].some((c) => c.textContent === text)) $("#run-flags").insertAdjacentHTML("beforeend", `<span class="chip ${cls}">${esc(text)}</span>`); }
-$("#only-important").addEventListener("change", () => { $("#feed").innerHTML = S.events.map(eventRow).filter((h) => h && (!$("#only-important").checked || true)).join(""); });
+$("#only-important").addEventListener("change", () => { $("#feed").innerHTML = S.events.filter((e) => !$("#only-important").checked || IMPORTANT.has(e.kind)).map(eventRow).join(""); });
 
 // ------------------------------------------------------------------ live stream
 function connect() {
@@ -147,7 +148,8 @@ function connect() {
 
 // ------------------------------------------------------------------ actions
 $("#btn-run").addEventListener("click", async () => { try { await api("/api/run", { method: "POST" }); toast("Run started"); } catch (e) { toast(e.message); } });
-$("#btn-kill").addEventListener("click", async () => { const r = await api("/api/kill", { method: "POST" }); toast(r.was_running ? "Kill switch pulled: cancelling pending calls" : "Kill switch set (no run was active)"); });
+$("#btn-kill").addEventListener("click", async () => { const r = await api("/api/kill", { method: "POST" }); toast(r.was_running ? "Kill switch pulled: cancelling pending calls. Scheduler paused." : "Kill switch set: scheduler paused until you resume"); refreshState(); });
+$("#btn-resume").addEventListener("click", async () => { await api("/api/resume", { method: "POST" }); toast("Kill switch cleared: automatic runs can start again"); refreshState(); });
 
 async function decide(id, what) {
   try {
@@ -245,6 +247,8 @@ async function refreshState() {
   const st = await api("/api/state");
   S.budgets = st.budgets; meters();
   if (st.running && S.status !== "running") setStatus("running");
+  $("#btn-resume").hidden = !st.killed;
+  if (st.killed && !st.running) { setStatus("killed"); $("#status-text").textContent = "killed · scheduler paused"; }
   return st;
 }
 async function loadAbout() {

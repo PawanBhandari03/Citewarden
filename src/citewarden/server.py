@@ -54,8 +54,8 @@ def create_app(cfg: Config) -> FastAPI:
         state["next_scheduled"] = next_daily()
         while True:
             await asyncio.sleep(max(2, cfg.inbox_poll_seconds))
-            if agent.running:
-                continue
+            if agent.running or agent.kill.is_set():
+                continue  # the kill switch latches: no automatic run until a human resumes
             nxt = state["next_scheduled"]
             if nxt and datetime.now() >= nxt:
                 state["next_scheduled"] = next_daily()
@@ -85,6 +85,8 @@ def create_app(cfg: Config) -> FastAPI:
             counts[p.get("integrity") or "unchecked"] = counts.get(p.get("integrity") or "unchecked", 0) + 1
         return {
             "running": agent.running,
+            "killed": agent.kill.is_set(),
+            "kill_reason": agent.kill.reason,
             "run_id": agent.t.run_id if agent.t and agent.running else None,
             "llm_mode": agent.llm.mode,
             "models": [f"{p.name}/{p.model}" for p in agent.llm.providers] + ["mock"],
@@ -132,6 +134,13 @@ def create_app(cfg: Config) -> FastAPI:
         if not start_run("dashboard"):
             raise HTTPException(409, "a run is already in progress")
         return {"ok": True}
+
+    @app.post("/api/resume")
+    async def api_resume():
+        """A human clears the kill switch; automatic triggers work again."""
+        was = agent.kill.reason
+        agent.kill.reset()
+        return {"ok": True, "cleared": was}
 
     @app.post("/api/kill")
     async def api_kill():

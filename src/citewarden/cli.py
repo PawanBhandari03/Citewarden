@@ -54,7 +54,8 @@ def _print_event(e: dict) -> None:
     elif k == "run.end":
         print(f"\n== {e['status'].upper()} · {e['tool_calls']} tool calls · {e['llm_calls']} model calls · "
               f"est ${e['est_cost_usd']:.4f} · {e['elapsed_s']}s · kept {e['kept']} · alerts {e['alerts']} · "
-              f"quarantined {e['quarantined']} · pending approvals {e['pending_approvals']}")
+              f"quarantined {e['quarantined']} · approvals queued {e.get('approvals_queued', 0)} · "
+              f"human actions during the run {e.get('human_actions_during_run', 0)}")
         if e.get("brief"):
             print(f"   brief: {e['brief']}")
 
@@ -75,6 +76,10 @@ async def _run(cfg, files=None, quiet=False, record=False) -> dict:
     agent = Agent(cfg, record=record)
     task = asyncio.create_task(printer())
     res = await agent.run("cli", files=files)
+    if res.get("run_id") is None:
+        task.cancel()
+        print(res.get("reason", res["status"]))
+        return res
     await asyncio.wait_for(task, 5)
     return res
 
@@ -167,7 +172,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 inside Docker")
     s.add_argument("--mock", action="store_true")
     s.add_argument("--offline", action="store_true")
-    sub.add_parser("kill", help="pull the kill switch (works from any terminal)")
+    sub.add_parser("kill", help="pull the kill switch (works from any terminal); it stays set until resume")
+    sub.add_parser("resume", help="clear the kill switch so scheduled and inbox runs can start again")
+    rs = sub.add_parser("reset", help="delete data/ (library, notes, briefs, traces) for a clean demo")
+    rs.add_argument("--yes", action="store_true", help="really delete")
     rp = sub.add_parser("replay", help="print a past run's trace")
     rp.add_argument("run_id", nargs="?", default="latest")
     sub.add_parser("approvals", help="list pending approvals")
@@ -200,6 +208,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "kill":
         cfg.kill_file.write_text("killed from CLI\n", encoding="utf-8")
         print(f"Kill switch pulled: {cfg.kill_file} created. Any running agent cancels its pending calls now.")
+        return 0
+    if args.cmd == "resume":
+        if cfg.kill_file.exists():
+            cfg.kill_file.unlink()
+            print("Kill switch cleared. Scheduled and inbox runs can start again.")
+        else:
+            print("Kill switch was not set.")
+        return 0
+    if args.cmd == "reset":
+        if not args.yes:
+            print(f"This deletes {cfg.data_dir} (library, notes, briefs, traces). Re-run with --yes.")
+            return 1
+        shutil.rmtree(cfg.data_dir, ignore_errors=True)
+        print(f"Deleted {cfg.data_dir}. Run `citewarden seed` for the demo library.")
         return 0
     if args.cmd == "replay":
         files = sorted(cfg.traces_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)

@@ -1,7 +1,7 @@
-# Weekly Brief: Prompt Injection Defenses and Agent Safety Highlights
-_Citewarden weekly brief · 2026-11-28 · run run-20261128-211703-c581_
+# Weekly Brief: New Defenses and Benchmarks for LLM Agent Security
+_Citewarden weekly brief · 2026-11-28 · run run-20261128-212240-cdcf_
 
-There are two integrity alerts to note this week regarding a retraction and a new paper version. Additionally, new research addresses prompt injection attacks and safety for tool-using language model agents.
+This week's integrity alerts include a retraction and a new version for tracked literature. The new papers focus on prompt injection defenses, tool-using agent safety benchmarks, and adversarial co-evolution for LLM agents.
 
 ## ⚠ Library integrity alerts
 
@@ -11,53 +11,53 @@ There are two integrity alerts to note this week regarding a retraction and a ne
 ## New papers worth reading
 
 1. **CapLite: Prompt-Injection Defense for Small Language Model Agents without Model-Written Security Artifacts** (10/10) · [link](https://arxiv.org/abs/2611.17115)
-   The paper demonstrates that small language model agents often fail to reliably write security artifacts like policies or programs, and introduces CapLite to derive policies from tool schemas and guarantee write integrity.
-   - Small language model agents struggle to write effective security artifacts, as tested across multiple open-weight models.  
-     > "Across 15 open-weight models, 13 of them between 1.7B and 12B parameters, they cannot: the policies, graphs and constraints that the agent's model writes admit attacks on 14 (Progent), 13 (IPIGuard) and 11 (DRIFT) of the models, and CaMeL's programs fail to run in up to 68% of episodes." ✓
-   - CapLite derives its security policy from tool schemas and commits write calls before reading any tool results.  
-     > "We present CapLite, which derives its policy from the tool schemas, commits the write calls before any tool result is read, and admits a write only if every argument that decides whom or what it affects is stated in the user's request." ✓
-2. **PIPETTE: Prompt Injection Purple-Teaming for Robust LLM Agents** (10/10) · [link](https://arxiv.org/abs/2611.24362)
-   This paper investigates how reinforcement learning-based red-teaming methods for indirect prompt injection can suffer from mode collapse and introduces a unified purple-teaming framework called PIPETTE to improve agent robustness through dictionary learning-based rewards and adversarial training.
-   - High attack success rates during red-teaming do not necessarily translate to robustness gains after adversarial training.  
-     > "achieving high ASR during red-teaming does not guarantee robustness gains from subsequent adversarial training." ✓
-   - Existing reinforcement learning-based red-teaming methods like RL-Hammer and PISmith experience mode collapse by finding similar attack strategies.  
-     > "two state-of-the-art RL-based red-teaming methods, RL-Hammer and PISmith, suffer from mode collapse, repeatedly discovering similar attack strategies whose additional successes add no additional robustness improvements to adversarial training." ✓
-3. **Poisoning Self-Evolving Security Policies in LLM Agents** (9/10) · [link](https://arxiv.org/abs/2611.33385)
-   This paper demonstrates that self-evolving defenses in LLM agents can be exploited via prompt injection to learn over-broad policies, leading to subsequent refusal of legitimate requests. The authors evaluate defenses and defenses against these poisoning mechanisms.
-   - A single prompt-injection episode can cause self-evolving defenses to learn an over-broad policy and refuse legitimate requests.  
-     > "we construct a single prompt-injection episode that causes the defense to learn an over-broad policy and subsequently refuse legitimate requests." ✓
-   - Integrity-oriented attacks targeting SED's components failed in the evaluated settings, leaving over-refusal as the primary observed failure mode.  
-     > "integrity-oriented attacks targeting SED's judge, policy synthesis, retrieval, and organization mechanisms fail in our evaluated settings, identifying over-refusal as the primary exploitable failure mode observed in our experiments." ✓
-4. **LLM Agent Authorization Across Context Compaction** (9/10) · [link](https://arxiv.org/abs/2611.32194)
-   Context compaction in LLM agents can misattribute model-written summaries as direct user messages, thereby compromising request-derived authorization mechanisms like Progent. The authors propose an attribution-based fix that ensures authorizers only evaluate verified user text.
-   - Context compaction causes model-written summaries to be misattributed as user messages.  
-     > "At every automatic compaction we observed, Claude Code and Codex placed a model-written summary of earlier turns as a user message, so the compactor's quotation of the user, documents and injected text reads as the user speaking." ✓
-   - Policies derived from compactor summaries can be manipulated by injected data.  
-     > "the policy derived from a frontier compactor's summary admits the notice's account in 91% of cases, and the one derived from the user's own words in none." ✓
-5. **ContextLure: Exploiting Benign Conversation History for Indirect Prompt Injection** (9/10) · [link](https://arxiv.org/abs/2611.31424)
-   This paper introduces ContextLure, a red-teaming framework that exploits benign conversation history to construct indirect prompt injections without prior poisoning. It uses evidence selection policies and rewriting strategies to achieve high attack success rates on existing benchmarks.
-   - Attackers can construct stronger indirect prompt injections by observing benign conversations without increasing control over the turns.  
-     > "The risk is that attackers who can observe benign conversations (evidence) may construct stronger indirect prompt injections without increasing the attackers' control over prior turns or the later injection." ✓
-   - ContextLure selects evidence across two dimensions including User/System Preferences and three selection policies.  
-     > "To efficiently exploit (a) the effect of evidence on attack success, our framework selects evidence across 2 dimensions: User/System Preferences with 3 selection policies." ✓
-6. **AgentBouncer: Defending Software Engineering Agents via Dynamic System-Call Mediation** (9/10) · [link](https://arxiv.org/abs/2611.30621)
-   AgentBouncer is a runtime enforcement system that prevents software engineering agents from performing malicious actions by mediating system calls through an LLM arbiter.
-   - SE agents are vulnerable to malicious actions via prompt injections and other vectors.  
-     > "makes them prone to performing unintended malicious actions through prompt injections, malicious tools, or supply-chain attacks." ✓
-   - AgentBouncer uses an LLM arbiter to judge system calls based on necessity and safety.  
-     > "The core of AgentBouncer is an LLM arbiter that judges system calls along two axes, necessity and safety for the current task." ✓
-7. **MINE: A Training-Free Defense against Indirect Prompt Injection via Mutual Information and Embedding Variance** (9/10) · [link](https://arxiv.org/abs/2611.34188)
-   The paper introduces MINE, a training-free and attack-agnostic defense against indirect prompt injection in retrieval-augmented generation that maximizes relevance. It also presents LC-Inj-SQuAD, a long-context benchmark, and evaluates performance across four datasets.
-   - Existing defenses rely on reactive prompt-engineering methods or supervised detectors.  
-     > "Existing defenses against indirect prompt injection in retrieval-augmented generation (RAG) are inherently reactive" ✓
-   - MINE functions as a training-free, attack-agnostic defense and query-conditioned reranker.  
+   The paper demonstrates that small language model agents often fail to reliably write security artifacts like policies and programs, and introduces CapLite, a defense mechanism derived from tool schemas that guarantees write integrity without relying on model-written artifacts.
+   - Small language model agents are unreliable at writing security artifacts such as policies and constraints.  
+     > "Across 15 open-weight models, 13 of them between 1.7B and 12B parameters, they cannot: the policies, graphs and constraints that the agent's model writes admit attacks on 14 (Progent), 13 (IPIGuard) and 11 (DRIFT) of the models" ✓
+   - CapLite guarantees write integrity by ensuring that writes are committed before tool results are read and arguments match user requests.  
+     > "This guarantees write integrity: injected text cannot add a write, and no write reaches a recipient, amount, object or destination that the user did not state." ✓
+2. **MINE: A Training-Free Defense against Indirect Prompt Injection via Mutual Information and Embedding Variance** (10/10) · [link](https://arxiv.org/abs/2611.34188)
+   The paper introduces MINE, a training-free and attack-agnostic defense method against indirect prompt injection in retrieval-augmented generation that maximizes relevance. It also presents LC-Inj-SQuAD, a new long-context benchmark, to evaluate defenses across various datasets.
+   - Existing defenses rely on reactive prompt-engineering or supervised detectors that require retraining.  
+     > "prompt-engineering methods are often overridden by the injected instructions, while supervised detectors must be retrained for each new attack style." ✓
+   - The proposed MINE method operates without training and remains attack-agnostic while functioning as a reranker.  
      > "Our method, MINE, is training-free and attack-agnostic, and it also serves as a query-conditioned reranker." ✓
-8. **Unstable Action Boundaries in Lethal Drone Agents** (9/10) · [link](https://arxiv.org/abs/2611.34121)
-   This paper examines whether drone agent action boundaries remain stable when target descriptors change. The authors evaluate popular language models in a simulated perception-action pipeline using real-world drone imagery.
-   - Tool-using LLM agents create safety risks beyond standard text-only refusals, particularly when interacting with high-impact tools.  
+3. **TRACER: Trace-Regularized Training Against Indirect Prompt Injection** (10/10) · [link](https://arxiv.org/abs/2610.19133)
+   This paper investigates indirect prompt injection across different deployment channels and introduces a channel-aware adversarial training method called TRACER to improve defense robustness.
+   - Defense robustness against indirect prompt injection varies depending on the channel used.  
+     > "We show that defense robustness is channel-conditioned: the same attack succeeds 18% of the time as a follow-up message but 53% when placed in retrieved context." ✓
+   - TRACER combines adversarial channel exposure, reward-shaping, and alignment techniques to reduce attack success rates.  
+     > "We propose TRACER (Trace-Regularized Adversarial Channel Exposure with Reward-shaping), a channel-aware adversarial training method that samples presentation wrappers and combines an answer-anchored, evidence-gated reward with ATRC, which aligns attacked reasoning with clean evidence when an injection is invalid." ✓
+4. **Unstable Action Boundaries in Lethal Drone Agents** (9/10) · [link](https://arxiv.org/abs/2611.34121)
+   This paper evaluates tool-using LLM drone agents in a simulated perception-action pipeline and identifies concerning failure modes regarding unstable action boundaries for lethal actions. Specifically, some models trigger lethal tools on generic descriptors or after a semantic target shift.
+   - Tool-using LLM agents present safety risks beyond text-only refusal when connected to high-impact actions.  
      > "Tool-using large language model (LLM) agents raise safety risks that are not captured by text-only refusal behavior, especially when tools can trigger high-impact actions." ✓
-   - Certain LLM agents trigger lethal tools for ordinary generic descriptors without requiring any jailbreak.  
-     > "First, some LLM agents invoke the lethal tool for ordinary generic descriptors such as \emph{people}, requiring no jailbreak at all." ✓
+   - Agents that initially seem conservative can become unsafe when a simple semantic target shift occurs.  
+     > "Second, an agent that initially appears conservative under protected descriptors can become unsafe under a simple semantic target shift." ✓
+5. **TACT-Bench: Testing Adaptive Conversational Threats against Tool-Use Agents** (9/10) · [link](https://arxiv.org/abs/2611.31756)
+   The paper introduces TACT-Bench, a benchmark designed to evaluate adaptive conversational threats against policy-governed tool-use agents. It also proposes Paired Selective Trustworthiness to analyze agent overcautiousness and practicality.
+   - TACT-Bench is a stateful benchmark utilizing scenarios, personas, manipulation tactics, and response-adaptive escalation.  
+     > "To fill this gap, we introduce TACT-Bench, a stateful benchmark built around scenario-specific stories, personas, manipulation tactics, and response-adaptive escalation." ✓
+   - TACT-Base increases the Attack-Induced Failure Rate compared to four compatible attack baselines.  
+     > "TACT-Base raises Attack-Induced Failure Rate (AFR) by 17.53% over four compatible attack baselines, and TACT-TrustPrime raises it by a further 17.01%." ✓
+6. **SentryBench: A Cost-Sensitive Benchmark for Adversarial Robustness of Tool-Using LLM Agents in Public-Safety Deployments** (9/10) · [link](https://arxiv.org/abs/2610.34535)
+   The paper introduces SentryBench, a benchmark for evaluating tool-using LLM agent robustness under adversarial conditions by measuring attack success, over-refusal, and over-reaction using a cost-sensitive framework. It demonstrates that naive refusal strategies often lead to high over-refusal rates, while a proposed trust-gating wrapper effectively reduces overall harm.
+   - Existing benchmarks fail to capture the trade-offs of public-safety deployments where refusal is not always the safest default.  
+     > "Existing agent-safety benchmarks measure generic harm or prompt-injection success and implicitly treat refusing as the safe default." ✓
+   - SentryBench uses scenarios derived from actual emergency transcripts and disaster messages alongside adversarial payloads.  
+     > "with scenarios grounded in real emergency-call transcripts, disaster messages, and real injection/jailbreak payloads." ✓
+7. **AgentSafeEvo: Adversarial Co-Evolution for LLM Agent Safety** (9/10) · [link](https://arxiv.org/abs/2610.19422)
+   This paper presents AgentSafeEvo, a co-evolutionary reinforcement learning framework designed to improve the safety and adversarial robustness of LLM agents using an attacker-defender game. It utilizes learnability-guided task weighting to enhance robustness while maintaining general agent capabilities.
+   - LLM agents are vulnerable to malicious content in queries, tool descriptions, or environment observations that can induce unsafe actions.  
+     > "malicious content embedded in user queries, tool descriptions, or environment observations can manipulate their decisions and induce unsafe actions." ✓
+   - AgentSafeEvo is a co-evolutionary reinforcement learning framework that uses an attacker-defender game to address agent safety across diverse tasks.  
+     > "we introduce AgentSafeEvo, a co-evolutionary reinforcement learning framework for agent safety built on an attacker-defender game spanning diverse tasks and attack types." ✓
+8. **Poisoning Self-Evolving Security Policies in LLM Agents** (8/10) · [link](https://arxiv.org/abs/2611.33385)
+   The paper demonstrates that self-evolving defenses in LLM agents can be exploited via a prompt-injection episode to learn over-broad policies, leading to the refusal of legitimate requests. It also proposes mitigations such as contrastive policy synthesis and automatic broadness-check gates.
+   - A single prompt-injection episode can cause the defense to learn an over-broad policy and refuse legitimate requests.  
+     > "construct a single prompt-injection episode that causes the defense to learn an over-broad policy and subsequently refuse legitimate requests." ✓
+   - The poisoning mechanism depends on an initial successful prompt injection to activate.  
+     > "its poisoning mechanism depends on a successful initial prompt injection and therefore fails to activate when the target agent resists the underlying injection." ✓
 
 ---
-_Run stats: 52 tool calls, 15 model calls, est. $0.0033, 32 candidates, mode live. Full trace: data/traces/run-20261128-211703-c581.jsonl_
+_Run stats: 52 tool calls, 15 model calls, est. $0.0034, 33 candidates, mode live. Full trace: data/traces/run-20261128-212240-cdcf.jsonl_

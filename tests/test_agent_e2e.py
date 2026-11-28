@@ -22,7 +22,7 @@ async def test_unattended_run_trigger_to_result(project):
     res = await agent.run("test")
     assert res["status"] == "completed"
     assert res["kept"] > 0 and res["brief"]
-    assert res["human_steps_during_run"] == 0
+    assert res["human_actions_during_run"] == 0
     lib = {p["title"]: p for p in agent.lib.papers()}
     assert lib["RETRACTED: Sentiment analysis: From rule-based lexicons to large language models"]["integrity"] == "retracted"
     assert lib["Deep learning"]["integrity"] == "clean"

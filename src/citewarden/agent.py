@@ -45,6 +45,14 @@ HYPE = re.compile(r"\b(groundbreaking|ground-breaking|state[- ]of[- ]the[- ]art|
 INBOX_TYPES = {".eml", ".html", ".htm", ".json", ".csv", ".bib", ".md", ".txt", ".vtt", ".srt", ".pdf"}
 MAX_KEPT_PER_RUN = 8
 STAGES = ["intake", "discover", "triage", "notes", "integrity", "brief", "deliver"]
+# trace events that mean "a human did something"; none can happen inside a run by design:
+# approvals are executed later, in their own approval-<id> trace
+HUMAN_EVENTS = {"approval.granted", "human.input"}
+AUTOMATIC_TRIGGERS = ("schedule", "inbox:")
+
+
+def is_automatic(trigger: str) -> bool:
+    return trigger.startswith(AUTOMATIC_TRIGGERS)
 
 
 class Denied(Exception):
@@ -199,6 +207,16 @@ class Agent:
                   skip: tuple[str, ...] = ()) -> dict:
         if self.running:
             raise RuntimeError("a run is already in progress")
+        # The kill switch LATCHES. Automatic triggers (schedule, inbox watcher) never clear it;
+        # only a human starting a run on purpose (CLI, dashboard "Run now"/"Resume") does, and that is logged.
+        human_started = not is_automatic(trigger)
+        if self.kill.is_set():
+            if not human_started:
+                return {"run_id": None, "status": "refused_killed",
+                        "reason": f"kill switch is set ({self.kill.reason}); a human must resume"}
+            cleared_reason = self.kill.reason
+        else:
+            cleared_reason = ""
         self.running = True
         self.kill.reset()
         run_id = datetime.now().strftime("run-%Y%m%d-%H%M%S-") + secrets.token_hex(2)
@@ -209,7 +227,10 @@ class Agent:
         self.lib.start_run(run_id, trigger, self.llm.mode)
         self._emit("run.start", trigger=trigger, llm_mode=self.llm.mode, offline=self.cfg.offline,
                    topics=self.cfg.topics, stages=STAGES,
-                   budgets=vars(self.cfg.budgets), owner_email_set=bool(self.cfg.owner_email))
+                   budgets=vars(self.cfg.budgets), owner_email_set=bool(self.cfg.owner_email),
+                   started_by="human" if human_started else "automatic trigger")
+        if cleared_reason:
+            self._emit("kill.cleared", by=f"human ({trigger})", previous_reason=cleared_reason)
         status = "completed"
         try:
             for name in STAGES:
@@ -259,7 +280,11 @@ class Agent:
             "deadline_conflicts": sum(1 for d in self.deadline_reports if d["status"] == "conflict"),
             "brief": str(self.brief_path) if self.brief_path else None,
             "pending_approvals": len(self.lib.approvals("pending")),
-            "human_steps_during_run": 0,
+            # measured from this run's own trace: events where a human acted while the run was going
+            "human_actions_during_run": sum(1 for e in (self.t.events if self.t else [])
+                                            if e["kind"] in HUMAN_EVENTS),
+            "approvals_queued": sum(1 for e in (self.t.events if self.t else [])
+                                    if e["kind"] == "approval.requested"),
         }
 
     # ------------------------------------------------------------------ 1 intake

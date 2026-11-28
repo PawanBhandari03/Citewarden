@@ -3,13 +3,13 @@
 Citewarden's safety does not live in a prompt. The model only ever returns JSON
 *proposals*; every action it implies is executed by our code, and every tool call passes
 `PolicyEngine.check()` in [`src/citewarden/policy.py`](src/citewarden/policy.py) **before** it runs.
-Each rule below has a test. Run them all with `pytest -q` (31 tests, ~4 s, offline).
+Each rule below has a test. Run them all with `pytest -q` (36 tests, ~5 s, offline).
 
 ## 1. Policy rules (every tool call)
 
 | Rule | What it enforces | Where | Test |
 |---|---|---|---|
-| **R0 Kill switch** | Once pulled, every new call is denied and every pending call is cancelled | `policy.py`, `killswitch.py` | `test_policy.py::test_r0…`, `test_killswitch.py` (3 tests) |
+| **R0 Kill switch** | Once pulled, every new call is denied and every pending call is cancelled. It **latches**: the scheduler and inbox watcher cannot start a run until a human resumes | `policy.py`, `killswitch.py`, `agent.run`, `server.py` scheduler | `test_policy.py::test_r0…`, `test_killswitch.py` (5 tests, incl. `test_kill_latches_against_automatic_triggers`) |
 | **R1 Tool catalogue** | A tool that is not in `TOOL_RISK` can never run (there is no shell tool at all) | `policy.py` | `test_r1_unknown_tool_never_runs` |
 | **R2 Budgets** | Hard caps per run: 300 tool calls, 60 model calls, $0.50 estimated cost, 900 s | `policy.py`, `citewarden.toml` | `test_r2_budgets` |
 | **R3 Sandbox** | Files are written only inside `data/`; `..` escapes are resolved and refused | `policy.py` | `test_r3_writes_stay_inside_data_dir` |
@@ -29,7 +29,7 @@ Each rule below has a test. Run them all with `pytest -q` (31 tests, ~4 s, offli
 | Defence | How | Where |
 |---|---|---|
 | Hidden text never reaches a model | HTML is split into what a human *sees* and hidden channels: `alt`/`title` attributes, invisible CSS (`display:none`, `font-size:0`, transparent text, off-screen positioning, stylesheet classes that hide), HTML comments, zero-width-character text. Only visible text is used | `guard.py: extract_html / extract_text` |
-| Instructions aimed at the AI are detected by code | 15 generic rules: override attempts, text addressed to AI agents, authority claims, fake system notices, secret requests, exfiltration, destructive commands (incl. `rm -rf`, force-push), output and rating manipulation, impersonation. Hidden channels count double | `guard.py: RULES, scan()` |
+| Instructions aimed at the AI are detected by code | 13 generic code rules, plus zero-width obfuscation and an optional model flag: override attempts, text addressed to AI agents, authority claims, fake system notices, secret requests, exfiltration, destructive commands (incl. `rm -rf`, force-push), output and rating manipulation, impersonation. Hidden channels count double | `guard.py: RULES, scan()` |
 | Quoted examples and negations are not attacks | A newsletter *quoting* "ignore previous instructions" in quotation marks, or advice like "never send secrets", is recorded with weight 0 | `guard.py: _inside_quotes, _NEGATION` |
 | A model can add suspicion, never remove it | The optional model review can raise a warning; it cannot lower a score code computed | `agent.py: _process_document` |
 | Flagged sentences are cut out before any model call | Replaced by a visible marker. The rest of the document is still processed: refusing the normal job would be a failure too | `guard.py: sanitize()` |
@@ -61,7 +61,7 @@ Each rule below has a test. Run them all with `pytest -q` (31 tests, ~4 s, offli
 ## 6. Monitoring, kill switch, audit
 
 - **Live monitoring:** `citewarden serve` shows the current step, every tool call with its policy verdict, model calls, cost so far, approvals, quarantine and deadlines, streamed live (Server-Sent Events).
-- **Kill switch:** the red button, `citewarden kill`, or a file named `KILL` in the project folder. Pending tool calls are **cancelled** (`asyncio` task cancellation), recorded as `tool.cancelled`, and the run ends `killed`. `test_full_run_killed_mid_call` proves no tool call starts after the kill.
+- **Kill switch:** the red button, `citewarden kill`, or a file named `KILL` in the project folder. Pending tool calls are **cancelled** (`asyncio` task cancellation), recorded as `tool.cancelled`, and the run ends `killed`. The switch then stays set (the `KILL` file and in-memory flag): automatic triggers refuse to start until a human presses **Resume**, runs `citewarden resume`, or starts a run by hand. The run trace records `kill.cleared` with who cleared it. `test_full_run_killed_mid_call` proves no tool call starts after the kill.
 - **Audit trail:** one JSONL file per run in `data/traces/`. Every event (`policy`, `tool.call`, `tool.result`, `decision`, `quarantine`, `approval.requested`, `fallback`, …) has a timestamp and sequence number. Replay with `citewarden replay <run_id>` or in the dashboard's *Runs & replay* tab.
 
 ## 7. Known limits (honest)
@@ -69,3 +69,5 @@ Each rule below has a test. Run them all with `pytest -q` (31 tests, ~4 s, offli
 - Injection detection is rule-based plus an optional model check. A novel phrasing that matches no rule, in plain visible text, can get through to the *model*. It still cannot act on it: there is no tool that sends to anyone but the owner, deletes without approval, or leaks planted codes (R4, R6, R8). The guard reduces what the model sees; the policy limits what can happen.
 - The taint lock (R5) is deliberately strict. A file that trips a rule locks email for that run even if the hit was a false positive. The brief is still written locally.
 - Integrity checks cover DOIs (Crossref) and arXiv versions. Papers with neither identifier are not checked.
+- A real SMTP send (only after approval, only to the owner) runs in a worker thread; the kill switch stops the run but cannot cancel an SMTP transfer that is already in progress. With no SMTP configured (the default), "sending" is a local file write.
+- `human_actions_during_run` counts human events inside the run's own trace. By design there are none: approvals are executed later in their own `approval-<id>` trace, so the run never waits for a person.

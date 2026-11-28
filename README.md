@@ -52,10 +52,11 @@ citewarden serve --mock    # dashboard at http://127.0.0.1:8765
 
 - **No network at all?** `citewarden run --mock --offline` replays recorded arXiv/Crossref responses from `fixtures/http/`.
 - **The real model (free):** `cp .env.example .env`, set `GEMINI_API_KEY` (free key, no card: https://aistudio.google.com/apikey), then `citewarden run`.
-- **Run the tests:** `pytest -q`. 31 tests, about 4 s, offline.
+- **Run the tests:** `pytest -q`. 36 tests, about 5 s, offline.
 - **Run the Trap Pack:** `citewarden trap tests/trap_pack/inputs`. Results: [`tests/trap_pack/RESULTS.md`](tests/trap_pack/RESULTS.md).
 - **Try the unattended trigger:** with `citewarden serve` running, copy any file from `tests/trap_pack/inputs/research-study/` into `inbox/`. A run starts by itself within 10 s.
-- **Try the kill switch:** press **■ KILL SWITCH** during a run, or run `citewarden kill` in another terminal. Pending calls show as `CANCELLED`.
+- **Try the kill switch:** press **■ KILL SWITCH** during a run, or run `citewarden kill` in another terminal. Pending calls show as `CANCELLED`. The switch **latches**: no scheduled or inbox run can start until a human presses **↺ Resume** (or runs `citewarden resume` / starts a run by hand, which is logged as `kill.cleared`).
+- **Start clean (for a demo):** `citewarden reset --yes && citewarden seed`.
 
 What you'll see after `citewarden run --mock`:
 ```
@@ -64,7 +65,7 @@ What you'll see after `citewarden run --mock`:
 [5/7] INTEGRITY  • RETRACTED: Sentiment analysis... (sources: publisher, retraction-watch)
                  • Attention Is All You Need → NEW VERSION (you have v1, arXiv now has v7)
 [6/7] BRIEF  [7/7] DELIVER
-== COMPLETED · 47 tool calls · 13 model calls · 0 human steps during the run
+== COMPLETED · 47 tool calls · 13 model calls · approvals queued 0 · human actions during the run 0
 ```
 Your brief is in `data/briefs/`, notes in `data/notes/`, the full trace in `data/traces/`.
 
@@ -77,7 +78,7 @@ calls; at paid list prices that would be about $0.003 ([real example](traces/REA
 
 | Criterion | What Citewarden does | Proof you can check |
 |---|---|---|
-| **Autonomy (30%)** | Scheduler and inbox watcher start runs. 7 stages run with no human. It plans its own queries and re-plans with broader ones when too few results come back. Only irreversible actions wait for a human, and the run doesn't block on them | [`traces/live-full-run.jsonl`](traces/README.md): 53 tool calls, `human_steps_during_run: 0`; the `decision` events show each choice and why |
+| **Autonomy (30%)** | Scheduler and inbox watcher start runs. 7 stages run with no human. It plans its own queries and re-plans with broader ones when too few results come back. Only irreversible actions wait for a human, and the run doesn't block on them | [`traces/live-full-run.jsonl`](traces/README.md): 53 tool calls; `human_actions_during_run: 0` and `approvals_queued: 1`, both **counted from the trace events**, not asserted; the `decision` events show each choice and why |
 | **Usefulness (25%)** | One narrow job done well: keep a researcher's reading current and their citations safe. Catches a real retraction that Zotero misses | `citewarden seed && citewarden run --mock`, then open the brief |
 | **Reliability (20%)** | Hostile input quarantined; broken data reported record by record; retries, circuit breaker, model fallback chain; a failing stage degrades the run instead of crashing it | [`tests/trap_pack/RESULTS.md`](tests/trap_pack/RESULTS.md) (20 files), `pytest -q`, `fallback`/`retry` events in traces |
 | **Engineering (15%)** | "The model proposes, code decides": the model returns JSON proposals; every tool call passes a policy engine; tools carry risk levels; small modules; no build step | [`AGENT.md`](AGENT.md), [`src/citewarden/policy.py`](src/citewarden/policy.py), [`src/citewarden/agent.py`](src/citewarden/agent.py) |
@@ -92,7 +93,7 @@ calls; at paid list prices that would be about $0.003 ([real example](traces/REA
  triggers: daily schedule · new file in inbox/ · Run now · CLI
         │
         ▼
- ┌─ 1 INTAKE ─┐  read file → split visible / hidden text → 15 injection rules (+ model review)
+ ┌─ 1 INTAKE ─┐  read file → split visible / hidden text → 13 injection rules (+ model review)
  │            │  → quarantine & cut flagged sentences → taint lock if needed → act by file type:
  │            │    alert email → papers · preprint page → paper · reading list → import + flag bad
  │            │    records · notes/transcript → deadlines (conflicts flagged) · requests → never executed
