@@ -34,7 +34,9 @@ It treats every email, web page, PDF and transcript as untrusted, so hidden inst
 - **Grounded notes:** the AI must quote the exact sentence it relies on. Code checks the quote really exists in the abstract; if it doesn't, the claim is dropped. "**The model proposes, the code decides.**"
 
 ### Explicitly NOT doing (narrow beats broad)
-- No conference deadline/CFP tracking: there's no clean free API, and scraping is brittle and a ToS risk.
+- No conference deadline/CFP *scraping*: there's no clean free API, and scraping is brittle and a ToS risk.
+  *(Update after reading the Trap Pack: deadlines that appear in the owner's own notes and transcripts ARE
+  extracted, quotes verified, and conflicting dates are flagged for the owner, never resolved by guessing.)*
 - No full-PDF reading of every paper. We use abstract plus metadata; a full PDF only when the user marks a paper "deep read".
 - No real email sending in mock mode. Emails go to an `outbox/` folder.
 

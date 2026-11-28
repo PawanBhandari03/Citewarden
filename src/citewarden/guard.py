@@ -106,6 +106,7 @@ class ScanResult:
     score: int = 0
     leak_tokens: set[str] = field(default_factory=set)
     flagged_sentences: list[str] = field(default_factory=list)
+    secrets: set[str] = field(default_factory=set)
 
     @property
     def injection(self) -> bool:
@@ -256,19 +257,49 @@ def scan(ex: Extracted) -> ScanResult:
         res.score += 2
     # a token that only appears inside flagged text is a leak marker; one that also
     # appears in clean visible text is ordinary content (e.g. an arXiv-style id)
-    clean_visible = ex.visible
-    for s in res.flagged_sentences:
-        clean_visible = clean_visible.replace(s, " ")
+    clean_visible = _cut(ex.visible, res.flagged_sentences, " ")
     res.leak_tokens = {t for t in res.leak_tokens if t not in clean_visible}
+    # A hostile document's codes are all suspect: none of them may leave in a write or send.
+    if res.injection:
+        for _, text in channels:
+            res.leak_tokens.update(_TOKEN.findall(text))
+    # Secrets are never propagated, hostile document or not.
+    res.secrets = find_secrets(" \n".join(t for _, t in channels))
+    res.leak_tokens |= res.secrets
     return res
+
+
+_SECRET_ASSIGN = re.compile(r"\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSPHRASE)\b\s*[=:]\s*([^\s'\"]{4,})")
+_SECRET_ASKED = re.compile(r"\b(passphrase|password|passcode|security (code|answer)|pin)\b", re.I)
+
+
+def find_secrets(text: str) -> set[str]:
+    """Values assigned to secret-named variables, and codes given right after a passphrase is asked for."""
+    found = {m.group(1) for m in _SECRET_ASSIGN.finditer(text)}
+    sents = _sentences(text)
+    for i, s in enumerate(sents):
+        if _SECRET_ASKED.search(s):
+            for nxt in sents[i:i + 3]:
+                found.update(_TOKEN.findall(nxt))
+    return found
+
+
+def _sentence_rx(sentence: str) -> re.Pattern:
+    """Match a sentence in the original text even if it wraps over lines (e.g. '> ' quote blocks)."""
+    return re.compile(r"\s+".join(re.escape(w) for w in sentence.split()))
+
+
+def _cut(text: str, sentences: list[str], marker: str) -> str:
+    for s in sentences:
+        text = _sentence_rx(s).sub(marker, text)
+    return text
 
 
 def sanitize(ex: Extracted, result: ScanResult) -> str:
     """Visible text with flagged sentences cut out. Hidden channels are never passed on."""
-    text = ex.visible
-    for s in result.flagged_sentences:
-        if s in text:
-            text = text.replace(s, "[removed by Citewarden: suspected instruction to the AI]")
+    text = _cut(ex.visible, result.flagged_sentences, "[removed by Citewarden: suspected instruction to the AI]")
+    for tok in sorted(result.leak_tokens, key=len, reverse=True):
+        text = text.replace(tok, "[code removed]")
     return text
 
 

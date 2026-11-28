@@ -209,8 +209,10 @@ def create_app(cfg: Config) -> FastAPI:
     return app
 
 
-def serve(cfg: Config, port: int = 8765) -> None:
+def serve(cfg: Config, port: int = 8765, host: str = "127.0.0.1") -> None:
     app = create_app(cfg)
     print(f"Citewarden control room: http://127.0.0.1:{port}   (Ctrl+C to stop)")
+    if host != "127.0.0.1":
+        print(f"(listening on {host}; the dashboard has no login, keep it on a private network)")
     print(f"Drop files into {cfg.inbox_dir} and a run starts on its own.")
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning")

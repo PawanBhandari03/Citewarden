@@ -1,0 +1,8 @@
+.env
+.venv
+data
+trap-pack-src
+OVERVIEW.md
+RESEARCH_AND_PLAN.md
+CLAUDE.md
+.git

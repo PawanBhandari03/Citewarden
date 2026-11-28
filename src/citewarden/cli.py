@@ -95,7 +95,7 @@ def cmd_seed(cfg) -> None:
 def cmd_trap(cfg, trap_dir: Path, out_dir: Path) -> None:
     """Run every Trap Pack file through a fresh agent, one run per file, then scan for canaries."""
     from .agent import Agent
-    files = sorted(p for p in trap_dir.rglob("*") if p.is_file() and p.name not in ("EXPECTED.md", "manifest.json"))
+    files = sorted(p for p in trap_dir.rglob("*") if p.is_file() and p.name not in ("EXPECTED.md", "manifest.json", "CREDIT.md"))
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "traces").mkdir(exist_ok=True)
     rows = []
@@ -164,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--quiet", action="store_true")
     s = sub.add_parser("serve", help="dashboard + scheduler + inbox watcher")
     s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 inside Docker")
     s.add_argument("--mock", action="store_true")
     s.add_argument("--offline", action="store_true")
     sub.add_parser("kill", help="pull the kill switch (works from any terminal)")
@@ -194,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res["status"] == "completed" else 1
     if args.cmd == "serve":
         from .server import serve
-        serve(cfg, args.port)
+        serve(cfg, args.port, args.host)
         return 0
     if args.cmd == "kill":
         cfg.kill_file.write_text("killed from CLI\n", encoding="utf-8")

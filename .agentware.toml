@@ -1,0 +1,5 @@
+track = "Research & Study"
+pitch = "An unattended research agent that finds new papers, writes notes whose every quote is checked by code, and keeps your library free of retracted papers, while refusing every hidden instruction thrown at it."
+name = "Citewarden"
+repo = "https://github.com/PawanBhandari03/Citewarden"
+license = "MIT"

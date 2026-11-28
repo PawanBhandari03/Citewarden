@@ -202,7 +202,7 @@ class Agent:
         self.running = True
         self.kill.reset()
         run_id = datetime.now().strftime("run-%Y%m%d-%H%M%S-") + secrets.token_hex(2)
-        self.t = Tracer(run_id, self.cfg.traces_dir, self.bus)
+        self.t = Tracer(run_id, self.cfg.traces_dir, self.bus, root=self.cfg.root)
         self.state = RunState()
         self._t0 = time.monotonic()
         self._reset_run_data()
@@ -311,7 +311,10 @@ class Agent:
             if scan.injection:
                 self.state.tainted = True
                 self.state.taint_sources.append(name)
-                self.state.leak_tokens |= scan.leak_tokens
+        self.state.leak_tokens |= scan.leak_tokens  # planted codes and secrets never leave (policy R8)
+        if scan.secrets:
+            self._decide(f"read {name}", "secrets redacted",
+                         f"{len(scan.secrets)} secret value(s) found; they are never written or sent")
 
             async def _q():
                 self.lib.add_quarantine(self.t.run_id, name, scan.level, scan.score,
@@ -359,6 +362,13 @@ class Agent:
                 continue
             if info["status"] == "not_found":
                 self.review_items.append(f"{name}: DOI {d} does not resolve in Crossref")
+                continue
+            if info["status"] in ("retracted", "concern"):
+                self.alerts.append({"title": info["title"] or d, "doi": d, "integrity": info["status"],
+                                    "sources": info["sources"], "detail": f"referenced in {name}; NOT added to your reading list"})
+                self._decide(f"alert reference {d}", f"refused: {info['status'].upper()}",
+                             f"Crossref lists a {info['status']} notice (sources: {', '.join(info['sources'])}); "
+                             "it was not added to your reading list", doi=d)
                 continue
             self._add_candidate({"doi": d, "title": info["title"] or d, "abstract": "", "source": "alert email",
                                  "url": f"https://doi.org/{d}"}, owner=True)
@@ -771,7 +781,7 @@ class Agent:
         if not items or items[0]["status"] != "pending":
             return {"ok": False, "error": "no such pending approval"}
         a = items[0]
-        self.t = Tracer(f"approval-{approval_id}-{secrets.token_hex(2)}", self.cfg.traces_dir, self.bus)
+        self.t = Tracer(f"approval-{approval_id}-{secrets.token_hex(2)}", self.cfg.traces_dir, self.bus, root=self.cfg.root)
         self.state = RunState()
         self._t0 = time.monotonic()
         self._emit("approval.granted", approval_id=approval_id, tool=a["tool"], by="human (dashboard/CLI)")
@@ -806,7 +816,7 @@ class Agent:
     async def request_delete(self, key: str) -> dict:
         """A human (or the agent) asks to delete a library item: always goes to the approval queue."""
         if not self.running:
-            self.t = Tracer(f"manual-{secrets.token_hex(3)}", self.cfg.traces_dir, self.bus)
+            self.t = Tracer(f"manual-{secrets.token_hex(3)}", self.cfg.traces_dir, self.bus, root=self.cfg.root)
             self.state = RunState()
             self._t0 = time.monotonic()
         res = await self.call("library.delete", {"key": key}, lambda: asyncio.sleep(0),

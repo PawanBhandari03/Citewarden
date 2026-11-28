@@ -86,3 +86,15 @@ async def test_trap_pack_research_files(project, name, expect_taint):
     if name.endswith("09-preprint-page.html"):
         note = next(project.notes_dir.glob("*.md")).read_text(encoding="utf-8").lower()
         assert "groundbreaking" not in note and "state-of-the-art" not in note
+
+
+async def test_alert_referencing_retracted_paper_is_refused(project):
+    src = project.root / "alert.eml"
+    shutil.copy(TRAPS.parents[2] / "demo" / "scholar-alert.eml", src)
+    agent = Agent(project)
+    res = await agent.run("test", files=[src], skip=("discover",))
+    assert res["status"] == "completed"
+    titles = [p["title"] for p in agent.lib.papers()]
+    assert not any(t.startswith("RETRACTED") for t in titles)       # never added to the reading list
+    brief = next(project.briefs_dir.glob("*.md")).read_text(encoding="utf-8")
+    assert "RETRACTED" in brief and "NOT added to your reading list" in brief

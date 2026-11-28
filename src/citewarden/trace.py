@@ -55,8 +55,12 @@ def _redact(value: Any) -> Any:
 
 
 class Tracer:
-    def __init__(self, run_id: str, traces_dir: Path, bus: EventBus | None = None) -> None:
+    def __init__(self, run_id: str, traces_dir: Path, bus: EventBus | None = None,
+                 root: Path | None = None) -> None:
         self.run_id = run_id
+        # local paths are written relative to the project, so traces never leak a user's folder names
+        r = str(root) if root else ""
+        self._roots = [x for x in {r, r.replace("\\", "/"), r.replace("\\", "\\\\")} if x]
         self.path = traces_dir / f"{run_id}.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.bus = bus or BUS
