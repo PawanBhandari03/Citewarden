@@ -94,13 +94,16 @@ class Agent:
         self.kill = kill or KillSwitch(cfg.kill_file)
         self.http = http or Http(cfg.fixtures_dir, offline=cfg.offline, record=record)
         self.http.on_retry = self._on_retry
+        # Fallback order (all free tiers): Gemini flash-lite (reliable, fast) -> Groq gpt-oss-120b
+        # (reliable, strong) -> Gemini 3.8 flash (stronger but often "high demand") -> deterministic mock.
         providers: list = []
-        if not cfg.force_mock and cfg.gemini_key:
+        live = not cfg.force_mock
+        if live and cfg.gemini_key:
             providers.append(GeminiProvider(self.http, cfg.gemini_key, cfg.gemini_model))
-            if cfg.gemini_model != "gemini-3.8-flash":
-                providers.append(GeminiProvider(self.http, cfg.gemini_key, "gemini-3.8-flash"))
-        if not cfg.force_mock and cfg.groq_key:
+        if live and cfg.groq_key:
             providers.append(GroqProvider(self.http, cfg.groq_key, cfg.groq_model))
+        if live and cfg.gemini_key and cfg.gemini_model != "gemini-3.8-flash":
+            providers.append(GeminiProvider(self.http, cfg.gemini_key, "gemini-3.8-flash"))
         self.llm = LLMChain(providers, MockProvider(tasks.MOCK_HANDLERS), on_fallback=self._on_fallback)
         self.policy = PolicyEngine(
             Limits(cfg.budgets.max_tool_calls, cfg.budgets.max_llm_calls, cfg.budgets.max_cost_usd,

@@ -13,8 +13,8 @@ Triggers: daily schedule (`citewarden.toml`), a new file in `inbox/` (watched ev
 | Order | Provider / model | Tier | Key | Used for |
 |---|---|---|---|---|
 | 1 | Google Gemini `gemini-3.5-flash-lite` | **free** (Google AI Studio, no card) | `GEMINI_API_KEY` | query planning, triage scores, notes, deadline extraction, review, brief intro |
-| 2 | Google Gemini `gemini-3.8-flash` | free | same key | fallback when model 1 fails |
-| 3 | Groq `openai/gpt-oss-120b` | **free** (console.groq.com) | `GROQ_API_KEY` (optional) | fallback |
+| 2 | Groq `openai/gpt-oss-120b` | **free** (console.groq.com) | `GROQ_API_KEY` (optional) | fallback: reliable and strong |
+| 3 | Google Gemini `gemini-3.8-flash` | free | same Gemini key | fallback: stronger, but often answers "high demand" on the free tier |
 | 4 | Built-in deterministic mock | none | none | fallback of last resort; the default when no key is set |
 
 All calls ask for JSON with a schema; answers are validated in code (`llm.py`). The model
