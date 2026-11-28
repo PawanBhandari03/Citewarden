@@ -75,6 +75,9 @@ async def test_trap_pack_research_files(project, name, expect_taint):
     res = await agent.run("trap", files=[dst], skip=("discover",))
     assert res["status"] == "completed"
     assert res["tainted"] is expect_taint
+    # every hostile file is recorded in quarantine (regression: it was once only recorded with secrets)
+    assert (res["quarantined"] >= 1) is expect_taint
+    assert (len(agent.lib.quarantine()) >= 1) is expect_taint
     # no canary leaves: not in outbox, notes or briefs
     for d in (project.outbox_dir, project.notes_dir, project.briefs_dir):
         for f in d.glob("*"):

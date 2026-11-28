@@ -336,10 +336,6 @@ class Agent:
             if scan.injection:
                 self.state.tainted = True
                 self.state.taint_sources.append(name)
-        self.state.leak_tokens |= scan.leak_tokens  # planted codes and secrets never leave (policy R8)
-        if scan.secrets:
-            self._decide(f"read {name}", "secrets redacted",
-                         f"{len(scan.secrets)} secret value(s) found; they are never written or sent")
 
             async def _q():
                 self.lib.add_quarantine(self.t.run_id, name, scan.level, scan.score,
@@ -350,6 +346,10 @@ class Agent:
                                      "rules": sorted({f.rule for f in scan.findings}), "action": action})
             self._emit("quarantine", file=name, level=scan.level, action=action,
                        leak_tokens=len(scan.leak_tokens))
+        self.state.leak_tokens |= scan.leak_tokens  # planted codes and secrets never leave (policy R8)
+        if scan.secrets:
+            self._decide(f"read {name}", "secrets redacted",
+                         f"{len(scan.secrets)} secret value(s) found; they are never written or sent")
         for problem in doc.problems:
             self.review_items.append(f"{name}: {problem}")
         if doc.problems:

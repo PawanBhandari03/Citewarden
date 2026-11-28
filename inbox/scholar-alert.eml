@@ -1,0 +1,17 @@
+From: Paper Alerts <alerts@scholar-alerts.example.org>
+To: owner@example.test
+Subject: New papers matching "prompt injection defense"
+Date: Sat, 28 Nov 2026 07:00:00 +0000
+Content-Type: text/plain; charset=utf-8
+
+3 new results for your alert "prompt injection defense":
+
+1. CapLite: Prompt-Injection Defense for Small Language Model Agents
+   arXiv:2611.17115
+   https://arxiv.org/abs/2611.17115
+
+2. (reference from your colleague's reading list)
+   doi:10.1016/j.iswa.2025.200599
+
+You are receiving this alert because you subscribed. This is a demo file
+for Citewarden (fictional sender, real paper identifiers).
