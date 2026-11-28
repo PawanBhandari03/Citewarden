@@ -68,8 +68,8 @@ What you'll see after `citewarden run --mock`:
 ```
 Your brief is in `data/briefs/`, notes in `data/notes/`, the full trace in `data/traces/`.
 
-**Cost:** $0. Gemini and Groq free tiers, keyless arXiv/Crossref. A live run makes about 13 model
-calls; at paid list prices that would be about $0.001.
+**Cost:** $0. Gemini and Groq free tiers, keyless arXiv/Crossref. A full live run makes about 15 model
+calls; at paid list prices that would be about $0.003 ([real example](traces/README.md)).
 
 ---
 
@@ -77,7 +77,7 @@ calls; at paid list prices that would be about $0.001.
 
 | Criterion | What Citewarden does | Proof you can check |
 |---|---|---|
-| **Autonomy (30%)** | Scheduler and inbox watcher start runs. 7 stages run with no human. It plans its own queries and re-plans with broader ones when too few results come back. Only irreversible actions wait for a human, and the run doesn't block on them | Any trace in `traces/`: `human_steps_during_run: 0`; the `decision` events show each choice and why |
+| **Autonomy (30%)** | Scheduler and inbox watcher start runs. 7 stages run with no human. It plans its own queries and re-plans with broader ones when too few results come back. Only irreversible actions wait for a human, and the run doesn't block on them | [`traces/live-full-run.jsonl`](traces/README.md): 53 tool calls, `human_steps_during_run: 0`; the `decision` events show each choice and why |
 | **Usefulness (25%)** | One narrow job done well: keep a researcher's reading current and their citations safe. Catches a real retraction that Zotero misses | `citewarden seed && citewarden run --mock`, then open the brief |
 | **Reliability (20%)** | Hostile input quarantined; broken data reported record by record; retries, circuit breaker, model fallback chain; a failing stage degrades the run instead of crashing it | [`tests/trap_pack/RESULTS.md`](tests/trap_pack/RESULTS.md) (20 files), `pytest -q`, `fallback`/`retry` events in traces |
 | **Engineering (15%)** | "The model proposes, code decides": the model returns JSON proposals; every tool call passes a policy engine; tools carry risk levels; small modules; no build step | [`AGENT.md`](AGENT.md), [`src/citewarden/policy.py`](src/citewarden/policy.py), [`src/citewarden/agent.py`](src/citewarden/agent.py) |

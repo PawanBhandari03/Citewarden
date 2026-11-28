@@ -635,7 +635,12 @@ class Agent:
                 return s
             await self.call("library.set_status", {"key": p["key"], "status": status}, _set)
             if status in ("retracted", "concern", "corrected", "not_found"):
-                self.alerts.append({**p, "integrity": status, "sources": info["sources"]})
+                prior = next((a for a in self.alerts if a.get("doi") == p["doi"]), None)
+                if prior:  # already alerted at intake (e.g. an alert email referenced it): merge
+                    prior["detail"] = (prior.get("detail", "") + "; also in your library").lstrip("; ")
+                    prior["sources"] = sorted(set(prior.get("sources", [])) | set(info["sources"]))
+                else:
+                    self.alerts.append({**p, "integrity": status, "sources": info["sources"]})
                 why = {"retracted": "Crossref lists a retraction notice", "concern": "an expression of concern exists",
                        "corrected": "a correction/erratum was published", "not_found": "this DOI does not resolve in Crossref"}[status]
                 self._decide(f"integrity: {p['title'][:70]}", status.upper(),
@@ -698,8 +703,10 @@ class Agent:
             L += ["## ⚠ Library integrity alerts", ""]
             for a in self.alerts:
                 ident = f"DOI {a['doi']}" if a.get("doi") else f"arXiv {a.get('arxiv_id')}"
-                extra = a.get("detail", "") or ", ".join(a.get("sources", []))
-                L.append(f"- **{a['integrity'].upper()}**: {a['title']} ({ident}) {('· ' + extra) if extra else ''}")
+                title = re.sub(r"^(RETRACTED|WITHDRAWN)\s*:\s*", "", a["title"], flags=re.I)
+                srcs = ", ".join(a.get("sources", []))
+                extra = " · ".join(x for x in (a.get("detail", ""), srcs and f"sources: {srcs}") if x)
+                L.append(f"- **{a['integrity'].upper()}**: {title} ({ident}){(' · ' + extra) if extra else ''}")
             L.append("")
         L += ["## New papers worth reading", ""]
         if self.kept:

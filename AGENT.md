@@ -37,7 +37,7 @@ policy engine (`policy.py`).
   deterministic model against live arXiv/Crossref, and `--offline` replays recorded responses.
 - Optional, free: a Gemini key for the real model.
 - Cost of a test run: **$0** on free tiers. The dashboard also shows what the same run would
-  cost at paid list prices (about $0.001 per run with Gemini flash-lite).
+  cost at paid list prices (about $0.003 for a full run with Gemini flash-lite).
 
 ## Code map
 | File | Role |
