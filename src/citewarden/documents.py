@@ -178,7 +178,11 @@ def read_document(path: Path) -> Document:
     if ext in (".json", ".csv", ".bib"):
         items, meta, problems = parse_reading_list(text, ext)
         ex = extract_text(text)
-        kind = "reading_list" if items or "items" in text[:2000] else "data"
+        titled = sum(1 for it in items if it["title"])
+        kind = "reading_list" if items and titled >= max(1, len(items) // 2) else "data"
+        if kind == "data":  # not bibliographic: "missing title" is not a problem for a data file
+            problems = [pr for pr in problems if "missing title" not in pr]
+            items = []
         return Document(str(path), kind, ex, title=str(meta.get("library", path.stem)), meta=meta,
                         items=items, problems=problems_enc + problems)
 

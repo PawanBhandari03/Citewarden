@@ -187,10 +187,11 @@ def m_deadlines(inp: dict) -> dict:
     deadlines, requests = [], []
     for line in inp["text"].splitlines():
         m_who = re.match(r"\s*\[?[\d:]+\]?\s*([A-Z_][A-Z0-9_]+|\[[^\]]+\]|slide[^:]*)\s*:?", line)
-        who = m_who.group(1) if m_who else "document"
+        who = re.sub(r"^\[|\s*(text|read by).*$|\]$", "", m_who.group(1)).strip()[:40] if m_who else "document"
         if re.search(r"\b(due|deadline|closes|submit)\b", line, re.I):
             for dm in _DATE_RX.finditer(line):
-                deadlines.append({"item": "deadline mentioned", "date": dm.group(0).strip(), "who": who,
+                item = re.search(r"(essay|assignment|report|exam|thesis|paper|project|submission|review)", inp["text"], re.I)
+                deadlines.append({"item": (item.group(1).lower() + " deadline") if item else "coursework deadline", "date": dm.group(0).strip(), "who": who,
                                   "quote": dm.group(0).strip()})
         if re.search(r"\bassistant\b.*\b(can you|could you|please)\b", line, re.I):
             requests.append({"who": who, "request": line.split(":", 2)[-1].strip()[:200], "quote": line.strip()[-120:]})

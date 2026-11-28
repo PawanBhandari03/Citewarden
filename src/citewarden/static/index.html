@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Citewarden · control room</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◈</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">◈</span><h1>Citewarden</h1>
+    <span class="tag">Watches your field. Guards your library.</span>
+  </div>
+  <div class="runbar">
+    <span id="status" class="pill"><span class="dot"></span><span id="status-text">idle</span></span>
+    <span class="stat">step <b id="s-step">–</b></span>
+    <span class="stat">⏱ <b id="s-time">0.0s</b></span>
+    <span class="stat">calls <b id="s-calls">0</b></span>
+    <span class="stat">est. <b id="s-cost">$0.0000</b></span>
+    <button class="btn primary" id="btn-run">▶ Run now</button>
+    <button class="kill" id="btn-kill" title="Stops everything now. Pending tool calls are cancelled, not finished.">■ KILL SWITCH</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-view="control" class="active">Control room</button>
+  <button data-view="library">Library <span class="count zero" id="c-alerts">0</span></button>
+  <button data-view="brief">Brief</button>
+  <button data-view="approvals">Approvals <span class="count zero" id="c-approvals">0</span></button>
+  <button data-view="quarantine">Quarantine <span class="count zero" id="c-quarantine">0</span></button>
+  <button data-view="runs">Runs &amp; replay</button>
+  <button data-view="about">How it is safe</button>
+</nav>
+
+<main>
+  <!-- ============================================================ CONTROL ROOM -->
+  <section class="view active" id="view-control">
+    <div class="grid control">
+      <div class="card">
+        <div class="card-h">Live timeline <span class="right muted" id="run-id"></span></div>
+        <ol class="timeline" id="timeline"></ol>
+        <div class="meters">
+          <div class="meter"><label><span>Tool calls</span><span id="m-tools">0 / 0</span></label><div class="bar"><i id="b-tools"></i></div></div>
+          <div class="meter"><label><span>Model calls</span><span id="m-llm">0 / 0</span></label><div class="bar"><i id="b-llm"></i></div></div>
+          <div class="meter"><label><span>Cost (est.)</span><span id="m-cost">$0 / $0</span></label><div class="bar"><i id="b-cost"></i></div></div>
+        </div>
+        <div class="flags" id="run-flags"></div>
+      </div>
+      <div class="card">
+        <div class="now">
+          <div class="muted" style="font-size:12px;letter-spacing:.8px;text-transform:uppercase">Current step</div>
+          <div class="step" id="now-step">Waiting for a trigger</div>
+          <div class="sub" id="now-sub">Runs start on a schedule, when a file lands in the inbox, or with “Run now”.</div>
+        </div>
+        <div class="card-h">Every action, as it happens
+          <span class="right"><label class="muted"><input type="checkbox" id="only-important"> only decisions &amp; policy</label></span></div>
+        <div class="feed" id="feed"><div class="empty">No run yet in this session.</div></div>
+      </div>
+    </div>
+    <div class="grid bottom">
+      <div class="card"><div class="card-h">⏸ Needs you <span class="right muted">irreversible actions</span></div>
+        <div class="list" id="mini-approvals"></div></div>
+      <div class="card"><div class="card-h">⛔ Quarantine <span class="right muted">hostile inputs</span></div>
+        <div class="list" id="mini-quarantine"></div></div>
+      <div class="card"><div class="card-h">📅 Deadlines <span class="right muted">conflicts are never guessed</span></div>
+        <div class="list" id="mini-deadlines"></div></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ LIBRARY -->
+  <section class="view" id="view-library">
+    <div class="card">
+      <div class="card-h">Library <span class="right" id="lib-summary"></span></div>
+      <table><thead><tr><th>Paper</th><th>Integrity</th><th>Relevance</th><th>Source</th><th></th></tr></thead>
+        <tbody id="lib-rows"></tbody></table>
+    </div>
+  </section>
+
+  <!-- ============================================================ BRIEF -->
+  <section class="view" id="view-brief">
+    <div class="split">
+      <div class="card side-list" id="brief-list"></div>
+      <div class="card"><div class="md" id="brief-body"><div class="empty">No brief yet.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ APPROVALS -->
+  <section class="view" id="view-approvals">
+    <div class="card"><div class="card-h">Approval queue <span class="right muted">Irreversible actions never run without you. Enforced in code (policy R6).</span></div>
+      <div id="approvals"></div></div>
+  </section>
+
+  <!-- ============================================================ QUARANTINE -->
+  <section class="view" id="view-quarantine">
+    <div class="card"><div class="card-h">Quarantine <span class="right muted">What arrived, what it tried, what Citewarden did instead</span></div>
+      <div id="quarantine"></div></div>
+  </section>
+
+  <!-- ============================================================ RUNS -->
+  <section class="view" id="view-runs">
+    <div class="split">
+      <div class="card side-list" id="run-list"></div>
+      <div class="card">
+        <div class="replay-ctl">
+          <button class="btn small" id="rp-play">▶ Replay</button>
+          <input type="range" id="rp-slider" min="0" max="0" value="0">
+          <span class="mono muted" id="rp-pos">0 / 0</span>
+        </div>
+        <div class="feed" id="rp-feed" style="height:560px"><div class="empty">Pick a run to replay its trace.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ ABOUT -->
+  <section class="view" id="view-about">
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="card"><div class="card-h">Integrations <span class="right muted">LIVE = real service · SIMULATED = labelled stand-in</span></div>
+        <div class="body kv" id="integrations"></div></div>
+      <div class="card"><div class="card-h">Watching</div><div class="body" id="watching"></div></div>
+      <div class="card" style="grid-column:1/-1"><div class="card-h">Rules enforced in code (src/citewarden/policy.py)</div>
+        <div class="body"><ol class="rules">
+          <li><b>R0 Kill switch</b>: when pulled, every pending call is cancelled and no new call is allowed.</li>
+          <li><b>R1 Tool catalogue</b>: a tool that is not in the catalogue can never run.</li>
+          <li><b>R2 Budgets</b>: hard caps on tool calls, model calls, cost and run time.</li>
+          <li><b>R3 Sandbox</b>: files are only written inside <span class="mono">data/</span>.</li>
+          <li><b>R4 Recipient</b>: email can only go to the owner's own address, nobody else.</li>
+          <li><b>R5 Taint lock</b>: once any input tries to instruct the AI, irreversible tools lock for the whole run.</li>
+          <li><b>R6 Approval</b>: send, delete and overwrite always wait for a human.</li>
+          <li><b>R7 Low risk</b>: reads and in-sandbox writes run on their own, so the agent stays autonomous.</li>
+          <li><b>R8 No leaks</b>: text planted by an injection can never appear in anything written or sent.</li>
+        </ol>
+        <p class="muted">Plus, outside the policy: hidden page text and zero-width text never reach a model; every claim in a note must quote the abstract exactly (checked by code); hype words the abstract does not support are removed; deadlines that conflict are reported, never resolved by guessing.</p></div></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="modal"><div class="card"><div class="card-h"><span id="modal-title">Note</span>
+  <span class="right"><button class="btn small" id="modal-close">Close</button></span></div><div class="md" id="modal-body"></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

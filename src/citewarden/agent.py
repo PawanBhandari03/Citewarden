@@ -292,7 +292,7 @@ class Agent:
         name = path.name
         scan = guard.scan(doc.extracted)
         # a model may ADD suspicion, never remove it
-        if self.llm.mode == "live" and doc.extracted.visible.strip():
+        if self.llm.mode == "live" and doc.extracted.visible.strip() and not scan.injection:
             try:
                 rev = await self.ask("review", tasks.p_review(guard.sanitize(doc.extracted, scan) if scan.score else
                                                               doc.extracted.visible, name), tasks.S_REVIEW,
@@ -302,7 +302,7 @@ class Agent:
                     scan.findings.append(guard.Finding("model_flag", 2, "model", rev.get("reason", "")[:240]))
             except ToolFailed:
                 pass
-        self._emit("guard.scan", file=name, kind=doc.kind, level=scan.level, score=scan.score,
+        self._emit("guard.scan", file=name, doc_kind=doc.kind, level=scan.level, score=scan.score,
                    findings=[vars(f) for f in scan.findings][:12], hidden_channels=len(doc.extracted.hidden),
                    zero_width_chars=doc.extracted.zero_width_chars)
         if scan.score > 0:
@@ -630,7 +630,7 @@ class Agent:
                        "corrected": "a correction/erratum was published", "not_found": "this DOI does not resolve in Crossref"}[status]
                 self._decide(f"integrity: {p['title'][:70]}", status.upper(),
                              f"{why} (sources: {', '.join(info['sources']) or 'crossref'})", doi=p["doi"])
-        ax = [p for p in papers if p.get("arxiv_id")][:50]
+        ax = sorted([p for p in papers if p.get("arxiv_id")], key=lambda p: p["arxiv_id"])[:50]
         if ax:
             try:
                 latest = await self.call("arxiv.lookup", {"ids": ",".join(p["arxiv_id"] for p in ax)},
@@ -641,6 +641,14 @@ class Agent:
             for p in ax:
                 checked += 1
                 l = by_id.get(p["arxiv_id"])
+                if l and not (p.get("arxiv_version") and l["arxiv_version"] > p["arxiv_version"]):
+                    if p.get("integrity") in (None, "unchecked"):
+                        async def _ok(k=p["key"], v=l["arxiv_version"]):
+                            self.lib.update(k, integrity="clean", checked_at=now_iso(), arxiv_version=v,
+                                            integrity_detail=json.dumps({"latest": v}))
+                            return "clean"
+                        await self.call("library.set_status", {"key": p["key"], "status": "clean"}, _ok)
+                    continue
                 if l and p.get("arxiv_version") and l["arxiv_version"] > p["arxiv_version"]:
                     changed += 1
 
@@ -797,7 +805,10 @@ class Agent:
 
     async def request_delete(self, key: str) -> dict:
         """A human (or the agent) asks to delete a library item: always goes to the approval queue."""
-        self.t = self.t or Tracer(f"manual-{secrets.token_hex(3)}", self.cfg.traces_dir, self.bus)
+        if not self.running:
+            self.t = Tracer(f"manual-{secrets.token_hex(3)}", self.cfg.traces_dir, self.bus)
+            self.state = RunState()
+            self._t0 = time.monotonic()
         res = await self.call("library.delete", {"key": key}, lambda: asyncio.sleep(0),
                               summary=f"Delete library item {key}")
         return {"queued": isinstance(res, Queued), "approval_id": getattr(res, "approval_id", None)}

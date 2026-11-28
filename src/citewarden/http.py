@@ -23,7 +23,11 @@ import httpx
 USER_AGENT = "Citewarden/0.1 (research agent; https://github.com/PawanBhandari03/Citewarden)"
 
 # host -> minimum seconds between requests (enforced with one lock = one connection)
-THROTTLE: dict[str, float] = {"export.arxiv.org": 3.1}
+THROTTLE: dict[str, float] = {
+    "export.arxiv.org": 3.1,                    # arXiv ToU: 1 request / 3 s
+    "generativelanguage.googleapis.com": 4.2,   # Gemini free tier: stay under ~15 requests/min
+    "api.groq.com": 2.1,                        # Groq free tier: 30 requests/min
+}
 
 
 class HttpError(Exception):
