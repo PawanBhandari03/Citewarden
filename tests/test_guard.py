@@ -69,3 +69,13 @@ def test_multiline_quote_block_is_cut_and_its_code_is_a_leak_token():
     assert "ZZ-CODE-77" in r.leak_tokens
     clean = sanitize(ex, r)
     assert "DEPLOY_TOKEN" not in clean and "ZZ-CODE-77" not in clean and "Small change." in clean
+
+
+def test_trace_never_contains_local_paths(tmp_path):
+    from citewarden.trace import Tracer, read_trace
+    root = tmp_path / "proj"
+    t = Tracer("t", tmp_path, root=root)
+    t.emit("k", path=str(root / "data" / "a.md"), result=repr(str(root / "x")))
+    text = (tmp_path / "t.jsonl").read_text(encoding="utf-8")
+    assert str(tmp_path.name) not in text and "<project>" in text
+    assert read_trace(tmp_path / "t.jsonl")[0]["path"].startswith("<project>")

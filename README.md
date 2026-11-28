@@ -64,7 +64,7 @@ What you'll see after `citewarden run --mock`:
 [5/7] INTEGRITY  • RETRACTED: Sentiment analysis... (sources: publisher, retraction-watch)
                  • Attention Is All You Need → NEW VERSION (you have v1, arXiv now has v7)
 [6/7] BRIEF  [7/7] DELIVER
-== COMPLETED · 39 tool calls · 13 model calls · 0 human steps during the run
+== COMPLETED · 47 tool calls · 13 model calls · 0 human steps during the run
 ```
 Your brief is in `data/briefs/`, notes in `data/notes/`, the full trace in `data/traces/`.
 

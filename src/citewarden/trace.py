@@ -78,8 +78,14 @@ class Tracer:
             "kind": kind,
             **_redact(data),
         }
+        line = json.dumps(event, ensure_ascii=False, default=str)
+        if self._roots:
+            # replace the JSON-escaped forms first (longest), then plain forms
+            for r in sorted({json.dumps(x)[1:-1] for x in self._roots} | set(self._roots), key=len, reverse=True):
+                line = line.replace(r, "<project>")
+            event = json.loads(line)
         with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
+            fh.write(line + "\n")
         self.events.append(event)
         self.bus.publish(event)
         return event
