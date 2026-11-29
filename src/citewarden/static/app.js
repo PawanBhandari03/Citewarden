@@ -18,7 +18,7 @@ const RULES = [
   ["R7", "Low risk runs alone", "Reads and sandboxed writes run without a human, so the agent stays autonomous.", "test_r7_low_risk_runs_autonomously"],
   ["R8", "No leaks", "Codes planted by an injection, and secrets, can never appear in anything written or sent.", "test_r8_planted_tokens_never_leave"],
 ];
-let S = { budgets: {}, run: null, events: [], tools: 0, llm: 0, cost: 0, t: 0, status: "idle", filter: "all" };
+let S = { budgets: {}, run: null, events: [], tools: 0, llm: 0, cost: 0, t: 0, status: "idle", filter: "all", seen: new Set() };
 let stepState = {};
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -183,6 +183,10 @@ function applyEvent(e, live = true) {
     $("#feed").innerHTML = ""; $("#run-id").textContent = e.run_id; setStatus("running"); $("#run-flags").innerHTML = "";
   }
   if (e.run_id && S.run && e.run_id !== S.run && !String(e.run_id).startsWith("approval")) return;
+  // never apply the same event twice (the last-run view and the live stream can overlap)
+  const sk = e.run_id + ":" + e.seq;
+  if (S.seen.has(sk)) return;
+  S.seen.add(sk);
   S.events.push(e); S.t = e.t ?? S.t;
   switch (e.kind) {
     case "tool.call": S.tools++; break;
@@ -252,8 +256,12 @@ async function refreshMini() {
     : `<div class="empty">Nothing waits for you.</div>`;
   $("#mini-quarantine").innerHTML = q.length ? q.slice(0, 6).map((x) => `<div class="item"><div class="title"><span class="mono">${esc(x.source)}</span> <span class="chip ${x.level === "injection" ? "injection" : "warn"}">${esc(x.level)} · ${x.score}</span></div>
       <div class="meta">${esc([...new Set(x.findings.map((f) => f.rule.replace(/_/g, " ")))].slice(0, 4).join(" · "))}</div></div>`).join("") : `<div class="empty">No hostile input seen.</div>`;
-  $("#mini-deadlines").innerHTML = dl.length ? dl.slice(0, 5).map((d) => `<div class="item"><div class="title">${esc(d.item)} <span class="chip ${d.status === "conflict" ? "warn" : "ok"}">${esc(d.status)}</span></div>
-      <div class="meta">${d.candidates.map((c) => `${esc(c.date)} <span class="muted">· ${esc(c.who)}</span>`).join("<br>")}</div></div>`).join("") : `<div class="empty">No deadlines found yet.</div>`;
+  const inCal = dl.some((d) => d.status === "confirmed" && d.candidates[0] && d.candidates[0].iso);
+  $("#mini-deadlines").innerHTML = (dl.length ? dl.slice(0, 5).map((d) => `<div class="item"><div class="title">${esc(d.item)} <span class="chip ${d.status === "conflict" ? "warn" : "ok"}">${d.status === "conflict" ? "conflict · confirm" : "confirmed"}</span></div>
+      <div class="meta">${d.candidates.map((c) => `${esc(c.date)}${c.iso ? ` <span class="mono">(${esc(c.iso.replace("T", " "))})</span>` : ""} <span class="muted">· ${esc(c.who)}</span>`).join("<br>")}</div>
+      <div class="meta">${d.status === "conflict" ? "not in your calendar until you confirm" : (d.candidates[0] && d.candidates[0].iso ? "✓ in your calendar" : "")} · from ${esc(d.source)}</div></div>`).join("")
+    : `<div class="empty">No deadlines found yet. Drop an assignment email or lecture notes into the inbox.</div>`)
+    + (inCal ? `<div class="item"><a class="btn small" href="/api/deadlines.ics" download>⬇ Download calendar (.ics)</a></div>` : "");
   const setCount = (id, n) => { $(id).textContent = n; $(id).classList.toggle("zero", !n); };
   setCount("#c-approvals", pending.length); setCount("#c-quarantine", q.length);
   if (!S.run) { K.appr = pending.length; }
@@ -305,7 +313,8 @@ async function loadLibrary() {
   $("#c-alerts").textContent = alerts; $("#c-alerts").classList.toggle("zero", !alerts);
   $("#lib-tiles").innerHTML = [["Papers", LIB.length, ""], ["Clean", n((p) => p.integrity === "clean"), "ok"], ["Retracted", n((p) => p.integrity === "retracted"), "bad"],
     ["New version", n((p) => p.integrity === "new_version"), ""], ["DOI not found", n((p) => p.integrity === "not_found"), "bad"],
-    ["Needs review", n((p) => (p.review_flags || []).length), "warn"], ["With notes", n((p) => p.note_path), "ok"]]
+    ["Needs review", n((p) => (p.review_flags || []).length), "warn"], ["With notes", n((p) => p.note_path), "ok"],
+    ["PDFs saved", n((p) => p.pdf_path), "ok"]]
     .map(([l, v, c]) => `<div class="tile ${c}"><small>${l}</small><b>${v}</b></div>`).join("");
   drawLibrary();
 }
@@ -325,7 +334,10 @@ function drawLibrary() {
       <div class="top"><h3>${esc(p.title.replace(/^RETRACTED:\s*/i, ""))}</h3><span class="chip ${esc(p.integrity || "unchecked")}">${LABEL[p.integrity] || esc(p.integrity)}</span></div>
       <div class="ids">${id}</div><div class="why">${why}</div>${flags}
       <div class="foot">${p.relevance != null ? `<span class="score">${p.relevance}/10 <i style="--w:${p.relevance * 10}%"></i></span>` : ""}
-        <span>${esc((p.source || "").replace(/^seed: /, ""))}</span>${p.note_path ? `<span style="margin-left:auto" class="chip info">open note →</span>` : ""}</div></div>`;
+        <span>${esc((p.source || "").replace(/^seed: /, ""))}</span>
+        <span style="margin-left:auto;display:flex;gap:6px">
+          ${p.pdf_path ? `<a class="chip ok" href="/api/library/${encodeURIComponent(p.key)}/pdf" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Saved PDF${p.pdf_pages ? ", " + p.pdf_pages + " pages" : ""}">PDF ↗</a>` : ""}
+          ${p.note_path ? `<span class="chip info">open note →</span>` : ""}</span></div></div>`;
   }).join("") || `<div class="card" style="grid-column:1/-1"><div class="empty"><div class="empty-ico">▤</div>No papers match. Run <span class="mono">citewarden seed</span> or start a run.</div></div>`;
   $$("#lib-cards .pc.clickable").forEach((c) => c.addEventListener("click", async () => {
     const n = await api(`/api/library/${encodeURIComponent(c.dataset.key)}/note`);
@@ -405,6 +417,23 @@ async function loadAbout() {
   $("#watching").innerHTML = `<ul class="checks">${st.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="muted small">Edit <code>citewarden.toml</code> to change topics, schedule and budgets.</p>`;
 }
 
+// On open, if no run is streaming, show the most recent run instead of an empty page.
+async function loadLastRun() {
+  if (S.run) return;
+  const runs = await api("/api/runs").catch(() => []);
+  const last = runs.find((r) => r.status !== "running");
+  if (!last || S.run) return;
+  const events = await api(`/api/runs/${encodeURIComponent(last.run_id)}/trace`).catch(() => []);
+  if (S.run && S.run !== last.run_id) return;
+  const fresh = !S.run;
+  events.forEach((e) => applyEvent(e));
+  if (fresh) {
+    $("#run-id").textContent = `${last.run_id} · last run`;
+    $("#now-sub").textContent = `Last run (${last.trigger}, ${ago(last.started_at)}): ` + $("#now-sub").textContent;
+  }
+}
+
 refreshState(); refreshMini(); loadLibrary(); renderTiles(); connect();
+loadLastRun();
 if (route() !== "control") showView(route());
 setInterval(() => { if (S.status !== "running") refreshState(); }, 5000);

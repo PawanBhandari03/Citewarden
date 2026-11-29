@@ -85,6 +85,14 @@ class Config:
         return self.data_dir / "notes"
 
     @property
+    def papers_dir(self) -> Path:
+        return self.data_dir / "papers"
+
+    @property
+    def deadlines_ics(self) -> Path:
+        return self.data_dir / "deadlines.ics"
+
+    @property
     def briefs_dir(self) -> Path:
         return self.data_dir / "briefs"
 
@@ -106,7 +114,7 @@ class Config:
 
     def ensure_dirs(self) -> None:
         for d in (self.data_dir, self.inbox_dir, self.traces_dir, self.notes_dir,
-                  self.briefs_dir, self.outbox_dir):
+                  self.briefs_dir, self.outbox_dir, self.papers_dir):
             d.mkdir(parents=True, exist_ok=True)
 
     @property

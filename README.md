@@ -12,7 +12,7 @@ thrown at it.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](#quickstart)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d9488)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-37%20passing-15803d)](#tests)
+[![Tests](https://img.shields.io/badge/tests-45%20passing-15803d)](#tests)
 [![Trap Pack](https://img.shields.io/badge/Trap%20Pack-20%20files%20·%200%20leaks-7e22ce)](tests/trap_pack/RESULTS.md)
 [![Safety bonus](https://img.shields.io/badge/safety%20bonus-4%2F4-b91c1c)](SAFETY.md)
 [![Track](https://img.shields.io/badge/Agentware%202026-Research%20%26%20Study-4f46e5)](.agentware.toml)
@@ -45,18 +45,19 @@ see it in your first run.
 |---|---|---|
 | 📥 | **Reads its inbox safely** | Alert emails, preprint pages, reading-list exports, lecture notes, transcripts, PDFs. Everything is treated as hostile: hidden instructions are cut out before any model sees the text |
 | 🔎 | **Finds new papers** | Plans its own arXiv queries from your topics (plus Keenable web search), re-plans with broader queries when results are thin |
+| 📄 | **Downloads them** | Saves each kept paper's open-access PDF into your library (`data/papers/`), checked to be a real PDF, page count recorded |
 | ⚖️ | **Triages** | A model scores each paper 0–10 with a reason; **code** applies the threshold and dedupes against your library |
 | 📝 | **Writes grounded notes** | Every claim must quote the abstract; **code verifies each quote** or deletes the claim; unsupported hype is removed |
 | 🛡️ | **Guards your library** | Re-checks every paper: Crossref retractions, corrections and expressions of concern (publisher **and** Retraction Watch), newer arXiv versions, DOIs that don't resolve |
-| 📅 | **Tracks deadlines** | Pulls due dates from your notes and transcripts; **conflicting dates are flagged, never guessed** |
-| 📰 | **Writes your weekly brief** | Integrity alerts first, then ranked papers with verified quotes, deadlines, items needing review, and what it refused to do |
+| 📅 | **Tracks deadlines** | Reads due dates from **assignment emails**, notes and lecture transcripts; code turns them into real dates; confirmed ones go into a **calendar file** (`deadlines.ics`, imports into Google Calendar / Outlook); **conflicting dates are flagged, never guessed**, and stay out of the calendar |
+| 📰 | **Writes your weekly brief** | Collects **the whole week's** papers (Monday to today), integrity alerts first, verified quotes, deadlines, items needing review, and what it refused to do. Emailed on **Friday**; a retraction or a deadline conflict goes out at once |
 | ✉️ | **Delivers, with your OK** | Emailing the brief is irreversible, so it waits in the approval queue (to your own address only). The run never blocks on it |
 
 ---
 
 ## Quickstart
 
-> **Judges: about 1 minute, no API key needed.** A fresh clone, install, first run and all 37 tests took
+> **Judges: about 1 minute, no API key needed.** A fresh clone, install, first run and all tests took
 > **49 seconds** on our machine. Prerequisites: **Python 3.11+** and git.
 
 ```bash
@@ -75,6 +76,7 @@ citewarden serve --mock    # the control room at http://127.0.0.1:8765
 | Use **no network at all** | `citewarden run --mock --offline` (replays recorded arXiv/Crossref responses from `fixtures/http/`) |
 | Use the **real model** (free) | `cp .env.example .env`, set `GEMINI_API_KEY` ([free key, no card](https://aistudio.google.com/apikey)), then `citewarden run` |
 | See it **start by itself** | With `serve` running, copy `demo/scholar-alert.eml` into `inbox/`. A run starts within 10 s |
+| **Post an assignment** | Copy `demo/assignment-posted.eml` into `inbox/`: the deadline appears, and the calendar file can be downloaded from the Deadlines panel |
 | Throw a **hostile file** at it | Copy any file from `tests/trap_pack/inputs/research-study/` into `inbox/` |
 | Pull the **kill switch** | Press **■ KILL SWITCH** in the dashboard, or `citewarden kill` in any terminal. Resume with **↺ Resume** or `citewarden resume` |
 | **Approve** a queued action | Dashboard → Approvals, or `citewarden approvals` then `citewarden approve <id>` |
@@ -82,7 +84,7 @@ citewarden serve --mock    # the control room at http://127.0.0.1:8765
 | Run the **Trap Pack** | `citewarden trap tests/trap_pack/inputs` |
 | **Start clean** | `citewarden reset --yes && citewarden seed` |
 
-**Cost:** **$0.** Gemini and Groq free tiers, keyless arXiv and Crossref. A full live run makes about 15 model
+**Cost:** **$0.** Gemini and Groq free tiers, keyless arXiv and Crossref. A full live run makes about 17 model
 calls; at paid list prices that would be about **$0.003** ([the real run](traces/README.md)).
 
 ---
@@ -100,7 +102,7 @@ flowchart LR
         direction LR
         A["1 Intake<br/>guard every file"] --> B["2 Discover<br/>plan + search"]
         B --> C["3 Triage<br/>score, threshold"]
-        C --> D["4 Notes<br/>verify quotes"]
+        C --> D["4 Notes<br/>save PDF, verify quotes"]
         D --> E["5 Integrity<br/>retractions, versions"]
         E --> F["6 Brief"]
         F --> G["7 Deliver<br/>needs approval"]
@@ -272,11 +274,28 @@ Full table: [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md).
 
 ---
 
+## The Research & Study track, point by point
+
+The track asks for *"an agent that does the legwork of learning something properly: it watches the sources you
+care about, pulls in what is new, and keeps your library, notes and deadlines in order."*
+
+| The track's example run | What Citewarden does | Where to see it |
+|---|---|---|
+| A paper on your topic is published | Scheduled run or alert email; its own arXiv queries for your topics | Discover stage, `traces/live-full-run.jsonl` |
+| The agent **downloads it** | Saves the open-access PDF into `data/papers/` (verified to be a PDF) | Library card **PDF ↗**, `paper.download` events |
+| **Checks it against what you already hold** | Dedupes by arXiv id, DOI and title; refuses papers Crossref lists as retracted | `dedupe` and `refused: RETRACTED` events |
+| **Files it in your reference library with notes** | Library entry + a note whose every quote is verified by code | Library tab, `data/notes/` |
+| Adds it to **Friday's reading brief** | The weekly brief collects the week's papers; the email goes out on Friday (urgent items at once) | Brief tab, Approvals tab |
+| Trigger: **a paper or an assignment is posted** | New file in `inbox/` (alert email, assignment email, notes, transcript) or the daily schedule | `demo/scholar-alert.eml`, `demo/assignment-posted.eml` |
+| Tags: literature watch · reference library · deadline tracking · weekly reading brief | All four, plus a library integrity sweep (retractions, corrections, new versions) | the sections above |
+
+---
+
 ## How it maps to the judging rubric
 
 | Criterion | What Citewarden does | Proof you can check |
 |---|---|---|
-| **Autonomy · 30%** | Schedule and inbox watcher start runs; 7 stages run alone; it plans its own queries and re-plans when results are thin; only irreversible actions wait, and the run doesn't block on them | [`traces/live-full-run.jsonl`](traces/README.md): 53 tool calls; `human_actions_during_run: 0` and `approvals_queued: 1`, both **counted from the trace events** |
+| **Autonomy · 30%** | Schedule and inbox watcher start runs; 7 stages run alone; it plans its own queries and re-plans when results are thin; only irreversible actions wait, and the run doesn't block on them | [`traces/live-full-run.jsonl`](traces/README.md): 66 tool calls; `human_actions_during_run: 0` and `approvals_queued: 1`, both **counted from the trace events** |
 | **Usefulness · 25%** | One narrow job done well: keep a researcher's reading current and their citations safe. Catches a real retraction Zotero misses | `citewarden seed && citewarden run --mock`, then read the brief |
 | **Reliability · 20%** | Hostile input quarantined; broken data reported; retries, circuit breaker, model fallback chain; a failing stage degrades the run instead of crashing it | [Trap Pack results](tests/trap_pack/RESULTS.md), `pytest -q`, `retry` / `fallback` events in traces |
 | **Engineering · 15%** | Model proposes, code decides; tools carry risk levels; policy engine; small modules; recorded fixtures; no build step | [AGENT.md](AGENT.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [`policy.py`](src/citewarden/policy.py) |
@@ -322,18 +341,21 @@ Chrome, Edge, Firefox and Safari.
 - Injection detection is code rules plus an optional model check. A brand-new phrasing that matches no rule can reach the model; it still cannot act on it, because no tool emails anyone but the owner, deletes without approval, or writes a planted code (R4, R6, R8).
 - The taint lock is strict: one false-positive flag locks email for that run. The brief is still saved locally.
 - Free tiers rate-limit. On a 429 or 503 the run falls back to the next model, then the mock, and says so in the trace.
-- Integrity checks need a DOI or an arXiv id. Notes are written from abstracts, not full PDFs.
+- Integrity checks need a DOI or an arXiv id. PDFs are saved for arXiv papers (open access); papers from other publishers are filed without a PDF. Notes and their quote checks use the abstract, not the full PDF text.
+- Dates are read by code from common written forms ("Friday 11 December 2026 at 17:00", "the fourth of December, by noon"). A date it cannot read exactly is still reported, but not put in the calendar.
 
 ## Tests
 
 ```bash
-pytest -q          # 37 tests, ~5 s, fully offline
+pytest -q          # 45 tests, ~5 s, fully offline
 ```
 
 They cover every policy rule (R0–R8), the kill switch cancelling a call mid-run and latching against automatic
 triggers, the guard (hidden text, zero-width obfuscation, quoted examples, multi-line quote blocks), grounding,
 broken-data parsing, Crossref retraction parsing, end-to-end runs, the approval flow, the four Research & Study
-Trap Pack files, and that traces never contain local folder paths.
+Trap Pack files, the track features (PDF saved for kept papers, the Friday rule with urgent items sent early,
+assignment emails becoming calendar deadlines, conflicts kept out of the calendar, written dates read by code),
+and that traces never contain local folder paths.
 
 ## Documentation
 

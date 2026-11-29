@@ -38,6 +38,7 @@ async def test_unattended_run_trigger_to_result(project):
 
 async def test_brief_email_waits_for_approval_then_runs(project):
     project.owner_email = "me@example.test"
+    project.brief_weekday = "any"          # send every run, so the approval step is exercised today
     agent = Agent(project)
     agent.policy.owner_email = "me@example.test"
     res = await agent.run("test")

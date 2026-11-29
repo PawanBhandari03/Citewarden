@@ -34,8 +34,12 @@ flowchart LR
 
 ## 2. Read what it produced
 
-- **Library** tab: red *Retracted* and blue *New version* cards first. Click a paper with a note: every claim carries a quote marked ✓, checked against the abstract by code.
-- **Brief** tab: the weekly brief, with integrity alerts first.
+- **Library** tab: red *Retracted* and blue *New version* cards first. Each kept paper has **PDF ↗** (the saved open-access PDF). Click a paper with a note: every claim carries a quote marked ✓, checked against the abstract by code.
+- **Brief** tab: the weekly brief (the whole week's papers), with integrity alerts first.
+
+## 2b. An assignment is posted
+
+Copy `demo/assignment-posted.eml` into `inbox/`. **Look for:** in the **Deadlines** panel, *literature review* due *2026-12-11 17:00*, marked *in your calendar*, and a **Download calendar (.ics)** button that imports into Google Calendar or Outlook. (With `12-seminar-recording.txt` instead, three conflicting dates appear and none of them goes into the calendar.)
 
 ## 3. The human-in-the-loop step
 
@@ -62,7 +66,7 @@ Press **▶ Run now**, then **■ KILL SWITCH** a few seconds later.
 ## 7. Check the claims yourself
 
 ```bash
-pytest -q                                  # 37 tests, offline
+pytest -q                                  # 45 tests, offline
 citewarden trap tests/trap_pack/inputs     # the whole Trap Pack (one run per file)
 ```
 

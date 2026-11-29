@@ -29,6 +29,8 @@ policy engine (`policy.py`).
 | `keenable.search` | Keenable web search (site:arxiv.org, last 30 days) | `KEENABLE_API_KEY` (optional) | read |
 | `inbox.read` | local files: `.eml .html .json .csv .bib .md .txt .vtt .srt .pdf` | none | read |
 | `library.*`, `note.write`, `brief.write`, `quarantine.add` | local SQLite + markdown in `data/` | none | write |
+| `paper.download` | the paper's open-access PDF from arxiv.org into `data/papers/` (1 request / 3 s, size cap, must be a real PDF) | none | write |
+| `calendar.write` | `data/deadlines.ics`: confirmed deadlines only (conflicts stay out) | none | write |
 | `email.send` | SMTP if configured, else a file in `data/outbox/` | optional SMTP | irreversible |
 | `library.delete`, `note.overwrite` | local | none | irreversible |
 

@@ -25,6 +25,7 @@ USER_AGENT = "Citewarden/0.1 (research agent; https://github.com/PawanBhandari03
 # host -> minimum seconds between requests (enforced with one lock = one connection)
 THROTTLE: dict[str, float] = {
     "export.arxiv.org": 3.1,                    # arXiv ToU: 1 request / 3 s
+    "arxiv.org": 3.1,                           # same rule for PDF downloads
     "generativelanguage.googleapis.com": 4.2,   # Gemini free tier: stay under ~15 requests/min
     "api.groq.com": 2.1,                        # Groq free tier: 30 requests/min
 }
@@ -170,3 +171,63 @@ class Http:
 
     async def post(self, url: str, **kw) -> Response:
         return await self.request("POST", url, **kw)
+
+    async def download(self, url: str, dest: Path, *, max_bytes: int = 30_000_000,
+                       expect_pdf: bool = True) -> int:
+        """Stream a binary file to `dest` with the same throttle, retries and circuit breaker.
+
+        Refuses files larger than `max_bytes` and (by default) anything that is not a PDF.
+        Returns the number of bytes written. Offline mode never downloads (raises OfflineMiss).
+        """
+        if self.offline:
+            raise OfflineMiss(f"offline: not downloading {url}")
+        host = urlparse(url).netloc
+        self.breaker.check(host)
+        lock = self._locks.setdefault(host, asyncio.Lock())
+        last_exc: Exception | None = None
+        for attempt in range(1, self.retries + 1):
+            async with lock:
+                wait = self._last.get(host, 0.0) + THROTTLE.get(host, 0.0) - time.monotonic()
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                tmp = dest.with_suffix(dest.suffix + ".part")
+                try:
+                    async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+                        async with client.stream("GET", url, headers={"User-Agent": USER_AGENT}) as r:
+                            self._last[host] = time.monotonic()
+                            if r.status_code >= 400:
+                                last_exc = HttpError(f"HTTP {r.status_code}", r.status_code)
+                                if r.status_code in (400, 401, 403, 404):
+                                    raise last_exc
+                            else:
+                                size = 0
+                                dest.parent.mkdir(parents=True, exist_ok=True)
+                                with tmp.open("wb") as fh:
+                                    async for chunk in r.aiter_bytes():
+                                        size += len(chunk)
+                                        if size > max_bytes:
+                                            raise HttpError(f"file larger than {max_bytes // 1_000_000} MB")
+                                        fh.write(chunk)
+                                with tmp.open("rb") as fh:
+                                    head = fh.read(5)
+                                if expect_pdf and head != b"%PDF-":
+                                    raise HttpError("downloaded file is not a PDF")
+                                tmp.replace(dest)
+                                self.breaker.ok(host)
+                                return size
+                except HttpError as exc:
+                    tmp.unlink(missing_ok=True)
+                    if exc.status in (400, 401, 403, 404) or "not a PDF" in str(exc) or "larger than" in str(exc):
+                        raise
+                    last_exc = exc
+                except (httpx.TimeoutException, httpx.TransportError) as exc:
+                    tmp.unlink(missing_ok=True)
+                    self._last[host] = time.monotonic()
+                    last_exc = HttpError(f"{type(exc).__name__}: {exc}")
+            if attempt < self.retries:
+                delay = min(30.0, 2 ** attempt) + random.uniform(0, 0.5)
+                if self.on_retry:
+                    self.on_retry(host, attempt, str(last_exc), delay)
+                await asyncio.sleep(delay)
+        self.breaker.fail(host)
+        raise last_exc or HttpError("download failed")

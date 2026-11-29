@@ -51,13 +51,13 @@ flowchart TB
 
 | # | Stage | What code does | What the model does | Tools (risk) |
 |---|---|---|---|---|
-| 1 | **intake** | Reads new inbox files, splits visible from hidden text, scores injections, quarantines, cuts flagged sentences, redacts secrets and planted codes, sets the taint lock, dispatches by file type | Optional second opinion on suspicion (can only raise it); extracts deadlines and requests from notes and transcripts | `inbox.read` (read), `quarantine.add`, `library.add` (write), `arxiv.lookup`, `crossref.lookup` (read) |
+| 1 | **intake** | Reads new inbox files, splits visible from hidden text, scores injections, quarantines, cuts flagged sentences, redacts secrets and planted codes, sets the taint lock, dispatches by file type | Optional second opinion on suspicion (can only raise it); extracts deadlines and requests from notes, transcripts, assignment emails and web pages (code then reads the real dates, groups items, flags conflicts) | `inbox.read` (read), `quarantine.add`, `library.add` (write), `arxiv.lookup`, `crossref.lookup` (read) |
 | 2 | **discover** | Caps and cleans queries, dedupes candidates, re-plans once if fewer than `min_candidates` | Plans 1 query per topic (+1); proposes broader queries | `arxiv.search`, `keenable.search`, `arxiv.lookup` (read) |
 | 3 | **triage** | Applies threshold θ, owner-supplied override, per-run cap of 8 | Scores 0–10 with a reason | `llm` (read) |
-| 4 | **notes** | Keeps only claims whose quote is in the abstract; one retry; removes unsupported hype; never overwrites an existing note | Summary, claims with quotes, why it matters, limitations | `note.write`, `library.add` (write) |
+| 4 | **notes** | Saves the arXiv PDF (checked to be a PDF, pages counted); keeps only claims whose quote is in the abstract; one retry; removes unsupported hype; never overwrites an existing note | Summary, claims with quotes, why it matters, limitations | `paper.download`, `note.write`, `library.add` (write) |
 | 5 | **integrity** | Crossref `updated-by` / `update-to` from **both** sources; arXiv latest version; merges duplicate alerts | (none) | `crossref.lookup`, `arxiv.lookup` (read), `library.set_status` (write) |
-| 6 | **brief** | Assembles alerts, papers, deadlines, review items, refusals; strips leak tokens | Headline and intro | `brief.write` (write) |
-| 7 | **deliver** | Only to `OWNER_EMAIL`; queued for approval; denied if the run is tainted | (none) | `email.send` (irreversible) |
+| 6 | **brief** | The **week's** brief: every paper filed since Monday, alerts, deadlines, review items, refusals; strips leak tokens; writes `deadlines.ics` with confirmed deadlines | Headline and intro | `brief.write`, `calendar.write` (write) |
+| 7 | **deliver** | Only on the brief day (Friday by default) unless something is urgent (a retraction or a deadline conflict); only to `OWNER_EMAIL`; queued for approval; denied if the run is tainted | (none) | `email.send` (irreversible) |
 
 ## Data model (SQLite, `data/library.db`)
 

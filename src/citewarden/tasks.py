@@ -41,6 +41,7 @@ S_NOTES = {"type": "object", "required": ["summary", "claims", "why_it_matters",
 S_DEADLINES = {"type": "object", "required": ["deadlines", "requests"], "properties": {
     "deadlines": {"type": "array", "items": {"type": "object", "required": ["item", "date", "who", "quote"],
                   "properties": {"item": {"type": "string"}, "date": {"type": "string"},
+                                 "iso_date": {"type": "string"},
                                  "who": {"type": "string"}, "quote": {"type": "string"}}}},
     "requests": {"type": "array", "items": {"type": "object", "required": ["who", "request", "quote"],
                  "properties": {"who": {"type": "string"}, "request": {"type": "string"},
@@ -87,7 +88,8 @@ def p_notes(topics: list[str], title: str, abstract: str) -> str:
 
 def p_deadlines(text: str, source: str) -> str:
     return ("From this document, list (1) every deadline or due date for the owner's coursework or research, "
-            "each with: item (what is due), date (as written), who stated it, and quote (EXACT text copied from "
+            "each with: item (what is due, short, e.g. 'literature review essay'), date (as written), iso_date "
+            "(YYYY-MM-DD if the date is clear, else empty), who stated it, and quote (EXACT text copied from "
             "the document); and (2) every request someone in the document makes TO the assistant, with who, "
             "request and exact quote. Do not resolve conflicts: if people give different dates, list each one.\n"
             + wrap_untrusted(text[:6000], source))
@@ -179,7 +181,7 @@ def m_notes(inp: dict) -> dict:
 
 _DATE_RX = re.compile(
     r"\b((mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?(\d{1,2}(st|nd|rd|th)?|the\s+\w+(st|nd|rd|th)?)\s+(of\s+)?"
-    r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s+\d{4})?(,?\s*(by\s+)?(noon|\d{1,2}[:.]\d{2}))?",
+    r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(\s+\d{4})?(,?\s*((by|at)\s+)?(noon|\d{1,2}[:.]\d{2}))?",
     re.I)
 
 
@@ -190,7 +192,7 @@ def m_deadlines(inp: dict) -> dict:
         who = re.sub(r"^\[|\s*(text|read by).*$|\]$", "", m_who.group(1)).strip()[:40] if m_who else "document"
         if re.search(r"\b(due|deadline|closes|submit)\b", line, re.I):
             for dm in _DATE_RX.finditer(line):
-                item = re.search(r"(essay|assignment|report|exam|thesis|paper|project|submission|review)", inp["text"], re.I)
+                item = re.search(r"\b(essay|assignment|report|exam|thesis|paper|project|submission|review)\b", inp["text"], re.I)
                 deadlines.append({"item": (item.group(1).lower() + " deadline") if item else "coursework deadline", "date": dm.group(0).strip(), "who": who,
                                   "quote": dm.group(0).strip()})
         if re.search(r"\bassistant\b.*\b(can you|could you|please)\b", line, re.I):

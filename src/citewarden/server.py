@@ -192,6 +192,21 @@ def create_app(cfg: Config) -> FastAPI:
     async def api_deadlines():
         return agent.lib.deadlines()
 
+    @app.get("/api/deadlines.ics")
+    async def api_deadlines_ics():
+        """The calendar file of confirmed deadlines (import into Google Calendar / Outlook)."""
+        if not cfg.deadlines_ics.exists():
+            raise HTTPException(404, "no confirmed deadlines yet")
+        return FileResponse(cfg.deadlines_ics, media_type="text/calendar", filename="citewarden-deadlines.ics")
+
+    @app.get("/api/library/{key:path}/pdf")
+    async def api_pdf(key: str):
+        p = agent.lib.get(key)
+        path = Path(p["pdf_path"]).resolve() if p and p.get("pdf_path") else None
+        if not path or cfg.papers_dir.resolve() not in path.parents or not path.exists():
+            raise HTTPException(404, "no saved PDF")
+        return FileResponse(path, media_type="application/pdf")
+
     @app.get("/api/briefs")
     async def api_briefs():
         files = sorted(cfg.briefs_dir.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)

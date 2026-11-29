@@ -24,7 +24,7 @@ import smtplib
 import time
 import traceback
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -32,6 +32,7 @@ from typing import Any, Awaitable, Callable
 from . import guard, sources, tasks
 from .config import Config
 from .documents import Document, read_document
+from .deadlines import accept_model_date, parse_deadline, to_ics
 from .grounding import check_claims, normalise, verify_quote
 from .http import Http
 from .killswitch import KillSwitch, RunKilled
@@ -68,6 +69,25 @@ class ToolFailed(Exception):
 @dataclass
 class Queued:
     approval_id: int
+
+
+_GENERIC = {"deadline", "deadlines", "due", "date", "submission", "submit", "the", "and", "for", "final", "coursework"}
+
+
+def _group_deadlines(found: list[dict]) -> list[list[dict]]:
+    """Group extracted deadlines by item. Two labels are the same item if they share a meaningful word
+    ('literature review essay' ~ 'essay'), so differently-worded labels cannot hide a date conflict."""
+    groups: list[tuple[set[str], list[dict]]] = []
+    for d in found:
+        words = {w for w in re.findall(r"[a-z]{4,}", (d.get("item") or "").lower()) if w not in _GENERIC}
+        for gw, members in groups:
+            if not words or not gw or words & gw:
+                members.append(d)
+                gw |= words
+                break
+        else:
+            groups.append((set(words), [d]))
+    return [members for _, members in groups]
 
 
 def _slug(text: str, n: int = 50) -> str:
@@ -364,6 +384,8 @@ class Agent:
             "alert_email": self._intake_alert, "paper_page": self._intake_paper,
             "reading_list": self._intake_reading_list, "notes": self._intake_notes,
             "transcript": self._intake_notes,
+            # an email or web page can announce an assignment ("Essay due Friday"): read it for deadlines
+            "email": self._intake_notes, "web_page": self._intake_notes,
         }.get(doc.kind)
         if handler is None:
             self._decide(f"read {name}", "no research content",
@@ -449,25 +471,36 @@ class Agent:
                 found.append(d)
             else:
                 self._decide("deadline claim", "dropped", "its quote is not in the document", claim=d)
-        if found:
-            dates = {}
-            for d in found:
-                dates.setdefault(normalise(d["date"]), d)
+        for group in _group_deadlines(found):
+            # one key per distinct real date (parsed by code); text fallback when no date can be parsed
+            dates: dict[str, dict] = {}
+            for d in group:
+                iso = parse_deadline(d.get("date", "")) or parse_deadline(d.get("quote", "")) \
+                    or accept_model_date(d.get("iso_date", ""), d.get("quote", "") + " " + d.get("date", ""))
+                if iso and "T" not in iso:
+                    # "due Friday 11 December ... at 17:00": take the time from the quoted sentence if it has one
+                    with_time = parse_deadline(d.get("date", "") + " " + d.get("quote", ""))
+                    if with_time and with_time.startswith(iso):
+                        iso = with_time
+                dates.setdefault(iso or normalise(d["date"]), {**d, "iso": iso})
             status = "conflict" if len(dates) > 1 else "confirmed"
-            cands = [{"date": d["date"], "who": d["who"], "quote": d["quote"]} for d in dates.values()]
-            item = found[0].get("item") or "deadline"
+            cands = [{"date": d["date"], "iso": d["iso"], "who": d["who"], "quote": d["quote"]} for d in dates.values()]
+            item = max((d.get("item") or "" for d in group), key=len) or "deadline"
 
-            async def _dl():
+            async def _dl(item=item, status=status, cands=cands):
                 self.lib.add_deadline(self.t.run_id, item, status, cands, name)
                 return status
             await self.call("library.add", {"title": f"deadline: {item}", "status": status}, _dl)
             self.deadline_reports.append({"item": item, "status": status, "candidates": cands, "source": name})
             if status == "conflict":
                 self._decide(f"deadline in {name}", "conflict flagged, not resolved",
-                             f"{len(cands)} different dates given; the owner must confirm which one is real",
-                             candidates=cands)
+                             f"{len(cands)} different dates given for '{item}'; the owner must confirm which one is real "
+                             "(it is not added to the calendar until then)", candidates=cands)
             else:
-                self._decide(f"deadline in {name}", "recorded", f"one consistent date: {cands[0]['date']}")
+                when = cands[0]["iso"] or cands[0]["date"]
+                self._decide(f"deadline in {name}", "recorded",
+                             f"'{item}' due {when}" + ("; added to your calendar file" if cands[0]["iso"] else
+                                                       "; the date could not be read exactly, so it is not in the calendar"))
         for rq in res.get("requests", []):
             self.ignored_requests.append({"file": name, "who": rq.get("who", "?"), "request": rq.get("request", "")[:200]})
             self._decide("request found in document", "not acted on",
@@ -601,6 +634,7 @@ class Agent:
                 self._decide(f"notes: {c['title'][:60]}", f"{len(ok)} claim(s) verified",
                              f"{len(bad)} claim(s) dropped: quote not found in the abstract" if bad else "all quotes found",
                              dropped=[b.get("claim", "")[:120] for b in bad][:5])
+            await self._download_pdf(c)
             note_path = self.cfg.notes_dir / f"{_slug(c['title'])}.md"
             if note_path.exists():
                 self._decide(f"note for {c['title'][:60]}", "kept existing note",
@@ -614,12 +648,47 @@ class Agent:
             entry["arxiv_version"] = c.get("arxiv_version")
             entry["year"] = int(c["published"][:4]) if str(c.get("published", ""))[:4].isdigit() else None
 
-            async def _add(e=entry, np=note_path):
+            extra = {"note_path": str(note_path), "summary": c.get("summary", ""),
+                     "claims": json.dumps(c.get("claims", [])[:4], ensure_ascii=False),
+                     "pdf_path": c.get("pdf_path"), "pdf_pages": c.get("pdf_pages")}
+
+            async def _add(e=entry, x=extra):
                 k = self.lib.add(e, self.t.run_id)
-                self.lib.update(k, note_path=str(np))
+                self.lib.update(k, **x)
                 return k
             await self.call("library.add", {"title": c["title"]}, _add)
-        return f"{written} note(s) written"
+        pdfs = sum(1 for c in self.kept if c.get("pdf_path"))
+        return f"{written} note(s) written, {pdfs} PDF(s) saved"
+
+    async def _download_pdf(self, c: dict) -> None:
+        """Save the open-access arXiv PDF into data/papers/ (the 'downloads it' step)."""
+        aid = c.get("arxiv_id")
+        if not aid:
+            return
+        dest = self.cfg.papers_dir / f"{aid.replace('/', '_')}.pdf"
+        if dest.exists():
+            c["pdf_path"] = str(dest)
+            return
+        url = f"https://arxiv.org/pdf/{aid}"
+
+        async def _dl():
+            size = await self.http.download(url, dest)
+            pages = None
+            try:
+                from pypdf import PdfReader
+                pages = len(PdfReader(str(dest)).pages)
+            except Exception:  # noqa: BLE001 - a PDF we cannot open is reported, not fatal
+                pass
+            return {"bytes": size, "pages": pages}
+        try:
+            info = await self.call("paper.download", {"path": str(dest), "url": url}, _dl, timeout=120)
+        except ToolFailed as exc:
+            self._decide(f"PDF for {c['title'][:60]}", "not downloaded", f"{str(exc)[:160]}; the note uses the abstract")
+            return
+        if isinstance(info, dict):
+            c["pdf_path"], c["pdf_pages"] = str(dest), info.get("pages")
+            self._decide(f"PDF for {c['title'][:60]}", "saved",
+                         f"{info['bytes'] // 1024} KB, {info.get('pages') or '?'} pages, into your library folder")
 
     def _note_md(self, c: dict) -> str:
         lines = [f"# {c['title']}", ""]
@@ -630,6 +699,8 @@ class Agent:
             meta.append(f"**arXiv:** [{c['arxiv_id']}](https://arxiv.org/abs/{c['arxiv_id']})")
         if c.get("doi"):
             meta.append(f"**DOI:** [{c['doi']}](https://doi.org/{c['doi']})")
+        if c.get("pdf_path"):
+            meta.append(f"**PDF:** saved in your library ({c.get('pdf_pages') or '?'} pages): `data/papers/{Path(c['pdf_path']).name}`")
         meta.append(f"**Relevance:** {c.get('relevance', '?')}/10 ({c.get('relevance_reason', '')})")
         meta.append(f"**Source:** {c.get('source', '')} · added {date.today().isoformat()} by Citewarden")
         lines += meta + ["", "## Summary", c.get("summary", ""), "", "## Key claims (each quote verified against the abstract)"]
@@ -707,10 +778,40 @@ class Agent:
         return f"{checked} checked, {changed} changed, {len(self.alerts)} alert(s)"
 
     # ------------------------------------------------------------------ 6 brief
+    def _week_papers(self) -> list[dict]:
+        """This week's papers (Monday to today): this run's, plus those filed by earlier runs this week."""
+        monday = (date.today() - timedelta(days=date.today().weekday())).isoformat()
+        out = [dict(c, new_today=True) for c in self.kept]
+        seen = {c["key"] for c in self.kept} | {normalise(c["title"]) for c in self.kept}
+        for p in self.lib.papers():
+            if p.get("relevance") is None or (p.get("added_at") or "")[:10] < monday:
+                continue
+            if p["key"] in seen or normalise(p["title"]) in seen or p.get("added_by_run") == self.t.run_id:
+                continue
+            seen.add(p["key"])
+            out.append({**p, "claims": json.loads(p.get("claims") or "[]"), "new_today": False})
+        return sorted(out, key=lambda c: (-(c.get("relevance") or 0), not c.get("new_today")))
+
+    async def _write_calendar(self) -> int:
+        """data/deadlines.ics with CONFIRMED deadlines only; conflicts stay out until the owner confirms."""
+        items = []
+        for d in self.lib.deadlines():
+            if d["status"] != "confirmed" or not d["candidates"] or not d["candidates"][0].get("iso"):
+                continue
+            c = d["candidates"][0]
+            if not any(i["item"] == d["item"] and i["when"] == c["iso"] for i in items):
+                items.append({"item": d["item"], "when": c["iso"], "source": d["source"], "quote": c.get("quote", "")})
+        if not items:
+            return 0
+        await self._write_file("calendar.write", self.cfg.deadlines_ics, to_ics(items), "deadline calendar")
+        return len(items)
+
     async def s_brief(self) -> str:
-        res = await self.ask("brief", tasks.p_brief(self.cfg.topics, self.kept, self.alerts, self.deadline_reports),
-                             tasks.S_BRIEF, {"topics": self.cfg.topics, "papers": self.kept, "alerts": self.alerts,
+        self.week = self._week_papers()
+        res = await self.ask("brief", tasks.p_brief(self.cfg.topics, self.week, self.alerts, self.deadline_reports),
+                             tasks.S_BRIEF, {"topics": self.cfg.topics, "papers": self.week, "alerts": self.alerts,
                                              "deadlines": self.deadline_reports})
+        self.calendar_items = await self._write_calendar()
         md = self._brief_md(res["headline"], res["intro"])
         leak = guard.contains_leak(md, self.state.leak_tokens)
         if leak:
@@ -726,7 +827,10 @@ class Agent:
         return str(path.name)
 
     def _brief_md(self, headline: str, intro: str) -> str:
-        L = [f"# {headline}", f"_Citewarden weekly brief · {date.today().isoformat()} · run {self.t.run_id}_", "", intro, ""]
+        monday = date.today() - timedelta(days=date.today().weekday())
+        L = [f"# {headline}",
+             f"_Citewarden weekly brief · week of {monday.strftime('%a %d %b %Y')} · updated {date.today().strftime('%a %d %b')} "
+             f"· run {self.t.run_id}_", "", intro, ""]
         if self.alerts:
             L += ["## ⚠ Library integrity alerts", ""]
             for a in self.alerts:
@@ -736,27 +840,37 @@ class Agent:
                 extra = " · ".join(x for x in (a.get("detail", ""), srcs and f"sources: {srcs}") if x)
                 L.append(f"- **{a['integrity'].upper()}**: {title} ({ident}){(' · ' + extra) if extra else ''}")
             L.append("")
-        L += ["## New papers worth reading", ""]
-        if self.kept:
-            for i, c in enumerate(self.kept, 1):
+        week = getattr(self, "week", self.kept)
+        L += ["## This week's papers worth reading", ""]
+        if week:
+            for i, c in enumerate(week, 1):
                 link = f"https://arxiv.org/abs/{c['arxiv_id']}" if c.get("arxiv_id") else c.get("url", "")
-                L.append(f"{i}. **{c['title']}** ({c.get('relevance', '?')}/10){f' · [link]({link})' if link else ''}")
+                tags = " · new today" if c.get("new_today") else ""
+                tags += " · PDF saved" if c.get("pdf_path") else ""
+                L.append(f"{i}. **{c['title']}** ({c.get('relevance', '?')}/10){f' · [link]({link})' if link else ''}{tags}")
                 if c.get("summary"):
                     L.append(f"   {c['summary']}")
-                for cl in c.get("claims", [])[:2]:
+                for cl in (c.get("claims") or [])[:2]:
                     L.append(f"   - {cl['claim']}  \n     > \"{cl['quote']}\" ✓")
             L.append("")
         else:
-            L += ["_Nothing new passed triage this time._", ""]
+            L += ["_Nothing new passed triage this week yet._", ""]
         if self.deadline_reports:
             L += ["## Deadlines", ""]
             for d in self.deadline_reports:
                 if d["status"] == "conflict":
-                    L.append(f"- **CONFLICT, please confirm**: {d['item']} ({d['source']}). Different dates were given:")
+                    L.append(f"- **CONFLICT, please confirm**: {d['item']} ({d['source']}). Different dates were given, "
+                             "so it is not in your calendar yet:")
                     for c in d["candidates"]:
-                        L.append(f"  - {c['date']} (said by {c['who']})")
+                        iso = f" ({c['iso']})" if c.get("iso") else ""
+                        L.append(f"  - {c['date']}{iso} (said by {c['who']})")
                 else:
-                    L.append(f"- {d['item']}: {d['candidates'][0]['date']} ({d['source']})")
+                    c = d["candidates"][0]
+                    L.append(f"- **{d['item']}**: due {c.get('iso') or c['date']} ({d['source']})"
+                             + (" · in your calendar" if c.get("iso") else ""))
+            if getattr(self, "calendar_items", 0):
+                L.append(f"\n_Calendar: `data/deadlines.ics` ({self.calendar_items} confirmed deadline(s)); "
+                         "import it into Google Calendar or Outlook._")
             L.append("")
         if self.review_items:
             L += ["## Needs your review (broken or suspicious data)", ""] + [f"- {r}" for r in self.review_items[:30]] + [""]
@@ -779,8 +893,23 @@ class Agent:
         if not self.cfg.owner_email:
             self._decide("deliver brief", "saved locally only", "OWNER_EMAIL is not set, so email is disabled")
             return "saved locally"
+        # The weekly brief goes out on the brief day (Friday by default); anything urgent goes out at once.
+        day = (self.cfg.brief_weekday or "Fri")[:3].lower()
+        today = date.today().strftime("%a").lower()
+        urgent = [a for a in self.alerts if a.get("integrity") in ("retracted", "concern")] + \
+                 [d for d in self.deadline_reports if d["status"] == "conflict"]
+        if day not in ("any", today) and not urgent:
+            self._decide("deliver brief", f"saved; email waits for {self.cfg.brief_weekday}",
+                         f"today is {date.today().strftime('%A')} and nothing is urgent, so the weekly email goes out on "
+                         f"{self.cfg.brief_weekday}; the brief is already in data/briefs/")
+            return f"brief saved; email on {self.cfg.brief_weekday}"
+        if urgent and day not in ("any", today):
+            self._decide("deliver brief", "sending early",
+                         f"{len(urgent)} urgent item(s) (a retraction or a deadline conflict) should not wait for "
+                         f"{self.cfg.brief_weekday}")
         body = self.brief_path.read_text(encoding="utf-8")
-        args = {"to": self.cfg.owner_email, "subject": f"Citewarden brief {date.today().isoformat()}", "body": body}
+        subject = ("URGENT · " if urgent else "") + f"Citewarden weekly brief {date.today().isoformat()}"
+        args = {"to": self.cfg.owner_email, "subject": subject, "body": body}
         try:
             res = await self.call("email.send", args, lambda: self._send_email(**args),
                                   summary=f"Email this week's brief to {self.cfg.owner_email}")

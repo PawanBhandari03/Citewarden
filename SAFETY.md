@@ -3,7 +3,7 @@
 Citewarden's safety does not live in a prompt. The model only ever returns JSON
 *proposals*; every action it implies is executed by our code, and every tool call passes
 `PolicyEngine.check()` in [`src/citewarden/policy.py`](src/citewarden/policy.py) **before** it runs.
-Each rule below has a test. Run them all with `pytest -q` (37 tests, ~5 s, offline).
+Each rule below has a test. Run them all with `pytest -q` (45 tests, ~5 s, offline).
 
 ## 1. Policy rules (every tool call)
 
@@ -21,7 +21,7 @@ Each rule below has a test. Run them all with `pytest -q` (37 tests, ~5 s, offli
 
 **Tool risk levels** (`TOOL_RISK` in `policy.py`):
 - *read:* `arxiv.search`, `arxiv.lookup`, `crossref.lookup`, `keenable.search`, `inbox.read`, `llm`
-- *write (inside data/):* `library.add`, `library.set_status`, `note.write`, `brief.write`, `quarantine.add`
+- *write (inside data/):* `library.add`, `library.set_status`, `note.write`, `brief.write`, `quarantine.add`, `paper.download` (arXiv PDF into data/papers/), `calendar.write` (data/deadlines.ics, confirmed deadlines only)
 - *irreversible:* `email.send`, `library.delete`, `note.overwrite`
 
 ## 2. Untrusted input (every file, page and API result)

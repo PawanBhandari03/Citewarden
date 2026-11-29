@@ -172,7 +172,8 @@ section.view { display: none; } section.view.active { display: block; animation:
 
 /* ------------------------------------------------------------------ tiles */
 .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
-.tiles.small { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 0 14px; }
+.tiles.small { grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 0 0 14px; }
+a.chip { text-decoration: none !important; }
 @media (max-width: 1100px) { .tiles, .tiles.small { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tile { position: relative; padding: 14px 16px 14px 18px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .tile::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: 0; width: 4px; border-radius: 0 4px 4px 0; background: var(--accent-2); }

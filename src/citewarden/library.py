@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS papers (
   source TEXT, added_at TEXT, added_by_run TEXT,
   relevance INTEGER, relevance_reason TEXT,
   integrity TEXT DEFAULT 'unchecked', integrity_detail TEXT, checked_at TEXT,
-  note_path TEXT, reading_status TEXT DEFAULT 'to-read', review_flags TEXT
+  note_path TEXT, reading_status TEXT DEFAULT 'to-read', review_flags TEXT,
+  pdf_path TEXT, pdf_pages INTEGER, summary TEXT, claims TEXT
 );
 CREATE TABLE IF NOT EXISTS approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -83,6 +84,11 @@ class Library:
         self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        # upgrade libraries created by an older version (new columns are added, nothing is lost)
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(papers)")}
+        for col, typ in (("pdf_path", "TEXT"), ("pdf_pages", "INTEGER"), ("summary", "TEXT"), ("claims", "TEXT")):
+            if col not in have:
+                self.db.execute(f"ALTER TABLE papers ADD COLUMN {col} {typ}")
         self.db.commit()
 
     # ---- papers -------------------------------------------------------------

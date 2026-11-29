@@ -35,6 +35,8 @@ TOOL_RISK: dict[str, Risk] = {
     "library.add": Risk.WRITE,
     "library.set_status": Risk.WRITE,
     "note.write": Risk.WRITE,
+    "paper.download": Risk.WRITE,      # saves an open-access PDF into data/papers/
+    "calendar.write": Risk.WRITE,      # data/deadlines.ics (confirmed deadlines only)
     "brief.write": Risk.WRITE,
     "quarantine.add": Risk.WRITE,
     "email.send": Risk.IRREVERSIBLE,
