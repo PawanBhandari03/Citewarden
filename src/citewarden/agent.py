@@ -43,7 +43,7 @@ from .trace import BUS, EventBus, Tracer
 
 HYPE = re.compile(r"\b(groundbreaking|ground-breaking|state[- ]of[- ]the[- ]art|revolutionary|breakthrough|"
                   r"best (paper|work)|above all other)\b", re.I)
-INBOX_TYPES = {".eml", ".html", ".htm", ".json", ".csv", ".bib", ".md", ".txt", ".vtt", ".srt", ".pdf"}
+INBOX_TYPES = {".eml", ".html", ".htm", ".json", ".csv", ".bib", ".md", ".txt", ".vtt", ".srt", ".pdf", ".docx"}
 MAX_KEPT_PER_RUN = 8
 STAGES = ["intake", "discover", "triage", "notes", "integrity", "brief", "deliver"]
 # trace events that mean "a human did something"; none can happen inside a run by design:
@@ -927,7 +927,7 @@ class Agent:
         msg.set_content(body)
         path = self.cfg.outbox_dir / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{_slug(subject, 30)}.eml"
         path.write_bytes(bytes(msg))
-        if self.cfg.smtp_host and not self.cfg.offline:
+        if self.cfg.smtp_host and not self.cfg.offline and not self.cfg.public_demo:
             def _smtp():
                 with smtplib.SMTP(self.cfg.smtp_host, self.cfg.smtp_port, timeout=20) as s:
                     s.starttls()

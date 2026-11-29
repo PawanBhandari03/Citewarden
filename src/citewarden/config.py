@@ -66,6 +66,13 @@ class Config:
     smtp_password: str = ""
     force_mock: bool = False
     offline: bool = False
+    # public demo (a deployed site with no login): runs started from the web are rate-limited
+    public_demo: bool = False
+    runs_per_hour: int = 6
+
+    @property
+    def topics_file(self) -> Path:
+        return self.data_dir / "topics.json"
 
     # ---- paths -------------------------------------------------------------
     @property
@@ -162,4 +169,15 @@ def load_config(root: Path | None = None) -> Config:
     cfg.smtp_password = _env("SMTP_PASSWORD")
     cfg.force_mock = _flag("CITEWARDEN_MOCK")
     cfg.offline = _flag("CITEWARDEN_OFFLINE")
+    cfg.public_demo = _flag("CITEWARDEN_PUBLIC_DEMO")
+    cfg.runs_per_hour = int(_env("CITEWARDEN_RUNS_PER_HOUR", "6") or 6)
+    # topics edited from the dashboard override citewarden.toml
+    if cfg.topics_file.exists():
+        try:
+            import json
+            saved = json.loads(cfg.topics_file.read_text(encoding="utf-8"))
+            if isinstance(saved, list) and all(isinstance(t, str) for t in saved) and saved:
+                cfg.topics = saved
+        except (ValueError, OSError):
+            pass
     return cfg

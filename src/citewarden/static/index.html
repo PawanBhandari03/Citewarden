@@ -51,6 +51,7 @@
   <button data-view="about"><span class="ti">🛡</span>How it is safe</button>
 </nav>
 
+<div class="demo-banner" id="demo-banner" hidden></div>
 <main>
   <!-- ================================================================ CONTROL ROOM -->
   <section class="view active" id="view-control">
@@ -91,6 +92,22 @@
       </div>
 
       <aside class="side">
+        <div class="card add-card">
+          <div class="card-h"><span>＋ Give it something</span><span class="muted small">starts a run</span></div>
+          <div class="body">
+            <label class="lbl">Upload a file to the inbox</label>
+            <label class="drop" id="drop">
+              <input type="file" id="upload" accept=".eml,.html,.htm,.json,.csv,.bib,.md,.txt,.vtt,.srt,.pdf,.docx">
+              <span id="drop-text"><b>Choose a file</b> or drop it here<br><small class="muted">email, web page, PDF, Word, reading list, notes, transcript · max 2 MB</small></span>
+            </label>
+            <label class="lbl" for="add-ref">Add a paper</label>
+            <div class="row-in">
+              <input class="search" id="add-ref" placeholder="arXiv link or id, or a DOI" autocomplete="off">
+              <button class="btn primary small" id="btn-add">Add</button>
+            </div>
+            <div class="hint muted small">Try <code>2611.17115</code> or the retracted <code>10.1016/j.iswa.2025.200599</code></div>
+          </div>
+        </div>
         <div class="card">
           <div class="card-h"><span>Budgets</span><span class="muted small">hard limits, enforced in code</span></div>
           <div class="meters">
@@ -164,7 +181,12 @@
     <div class="rule-grid" id="rules"></div>
     <div class="grid two">
       <div class="card"><div class="card-h"><span>Integrations</span><span class="muted small">LIVE = real service · SIMULATED = labelled stand-in</span></div><div class="body kv" id="integrations"></div></div>
-      <div class="card"><div class="card-h"><span>Watching for you</span></div><div class="body" id="watching"></div></div>
+      <div class="card"><div class="card-h"><span>Watching for you</span><span class="muted small">your research topics, one per line</span></div>
+        <div class="body">
+          <textarea id="topics" rows="5" class="topics" spellcheck="false"></textarea>
+          <div class="row-in" style="margin-top:10px"><button class="btn primary small" id="btn-topics">Save topics</button>
+            <span class="muted small" id="topics-msg">The next run searches arXiv for these.</span></div>
+        </div></div>
     </div>
     <div class="card"><div class="card-h"><span>Beyond the policy</span></div><div class="body">
       <ul class="checks">

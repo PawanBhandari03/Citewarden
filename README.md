@@ -12,7 +12,7 @@ thrown at it.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](#quickstart)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d9488)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-45%20passing-15803d)](#tests)
+[![Tests](https://img.shields.io/badge/tests-51%20passing-15803d)](#tests)
 [![Trap Pack](https://img.shields.io/badge/Trap%20Pack-20%20files%20·%200%20leaks-7e22ce)](tests/trap_pack/RESULTS.md)
 [![Safety bonus](https://img.shields.io/badge/safety%20bonus-4%2F4-b91c1c)](SAFETY.md)
 [![Track](https://img.shields.io/badge/Agentware%202026-Research%20%26%20Study-4f46e5)](.agentware.toml)
@@ -78,6 +78,8 @@ citewarden serve --mock    # the control room at http://127.0.0.1:8765
 | See it **start by itself** | With `serve` running, copy `demo/scholar-alert.eml` into `inbox/`. A run starts within 10 s |
 | **Post an assignment** | Copy `demo/assignment-posted.eml` into `inbox/`: the deadline appears, and the calendar file can be downloaded from the Deadlines panel |
 | Throw a **hostile file** at it | Copy any file from `tests/trap_pack/inputs/research-study/` into `inbox/` |
+| Give it **your own input from the browser** | Control room → **Give it something**: upload any email, web page, PDF, Word file, reading list, notes or transcript, or paste an arXiv link / DOI. A run starts at once |
+| Watch **your own field** | How it is safe → **Watching for you**: write your topics (one per line) and save; the next run searches arXiv for them |
 | Pull the **kill switch** | Press **■ KILL SWITCH** in the dashboard, or `citewarden kill` in any terminal. Resume with **↺ Resume** or `citewarden resume` |
 | **Approve** a queued action | Dashboard → Approvals, or `citewarden approvals` then `citewarden approve <id>` |
 | **Replay** a run | Dashboard → Runs & replay, or `citewarden replay latest` |
@@ -320,6 +322,16 @@ Chrome, Edge, Firefox and Safari.
 
 ---
 
+## Deploy your own (free)
+
+[`render.yaml`](render.yaml) deploys the dashboard on Render's free plan: **New + → Blueprint → this repo**, then
+paste `GEMINI_API_KEY` (and optionally `GROQ_API_KEY`) in Render's environment settings. The site runs in
+**public demo mode** (`CITEWARDEN_PUBLIC_DEMO=1`): no login is needed, web-started runs are limited per hour
+(`CITEWARDEN_RUNS_PER_HOUR`, default 6) so nobody can use up the free model quota, uploads are limited to 2 MB
+and known file types, emails are simulated and never sent, and the demo library is seeded on every start
+(Render's free disk resets on restart). If the model quota still runs out, runs fall back to Groq, then the
+mock model, and the trace says so.
+
 ## Configuration
 
 - **`citewarden.toml`**: your topics, triage threshold, schedule and budgets.
@@ -347,7 +359,7 @@ Chrome, Edge, Firefox and Safari.
 ## Tests
 
 ```bash
-pytest -q          # 45 tests, ~5 s, fully offline
+pytest -q          # 51 tests, ~7 s, fully offline
 ```
 
 They cover every policy rule (R0–R8), the kill switch cancelling a call mid-run and latching against automatic

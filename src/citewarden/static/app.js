@@ -403,6 +403,10 @@ async function refreshState() {
   $("#mode-chip").textContent = "model: " + (st.llm_mode === "live" ? st.models[0].split("/").pop() : "mock (no key)");
   if (st.running && S.status !== "running") setStatus("running");
   $("#btn-resume").hidden = !st.killed;
+  const banner = $("#demo-banner");
+  banner.hidden = !st.public_demo;
+  if (st.public_demo) banner.textContent = `Public demo · up to ${st.runs_per_hour} runs per hour (${st.web_runs_left} left) · `
+    + "emails are simulated and never sent · the library resets when the server restarts";
   if (st.killed && !st.running) setStatus("killed", "killed · scheduler paused");
   else if (!st.running && S.status === "killed" && !st.killed) setStatus("idle");
   const alerts = ALERTS.reduce((n, k) => n + (st.library.by_integrity[k] || 0), 0);
@@ -414,8 +418,44 @@ async function loadAbout() {
   const st = await refreshState();
   $("#integrations").innerHTML = Object.entries(st.integrations).map(([k, v]) => `<div>${esc(k)}</div><div><span class="chip ${/LIVE|SMTP/.test(v) ? "live" : "sim"}">${esc(v)}</span></div>`).join("")
     + `<div>model chain</div><div class="mono small">${esc(st.models.join(" → "))}</div><div>next scheduled run</div><div>${esc(st.next_scheduled || "off")}</div><div>inbox folder</div><div class="mono small">${esc(st.inbox_dir)}</div>`;
-  $("#watching").innerHTML = `<ul class="checks">${st.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><p class="muted small">Edit <code>citewarden.toml</code> to change topics, schedule and budgets.</p>`;
+  if (document.activeElement !== $("#topics")) $("#topics").value = st.topics.join("\n");
 }
+
+// ------------------------------------------------------------------ giving it input from the browser
+async function uploadFile(file) {
+  if (!file) return;
+  if (file.size > 2_000_000) return toast("That file is larger than 2 MB.");
+  $("#drop-text").innerHTML = `Uploading <b>${esc(file.name)}</b>…`;
+  try {
+    const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || r.statusText);
+    toast(`${file.name} is in the inbox. A run has started.`);
+  } catch (e) { toast(e.message); }
+  $("#drop-text").innerHTML = `<b>Choose a file</b> or drop it here<br><small class="muted">email, web page, PDF, Word, reading list, notes, transcript · max 2 MB</small>`;
+  $("#upload").value = "";
+}
+$("#upload").addEventListener("change", (e) => uploadFile(e.target.files[0]));
+const drop = $("#drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => uploadFile(e.dataTransfer.files[0]));
+async function addPaper() {
+  const ref = $("#add-ref").value.trim();
+  if (!ref) return toast("Paste an arXiv link or id, or a DOI.");
+  try {
+    const r = await api("/api/add-paper", { method: "POST", body: JSON.stringify({ ref }) });
+    toast(`Added ${r.added}. A run has started: it will check, file, note and save it.`); $("#add-ref").value = "";
+  } catch (e) { toast(e.message); }
+}
+$("#btn-add").addEventListener("click", addPaper);
+$("#add-ref").addEventListener("keydown", (e) => { if (e.key === "Enter") addPaper(); });
+$("#btn-topics").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/topics", { method: "POST", body: JSON.stringify({ topics: $("#topics").value.split("\n") }) });
+    $("#topics-msg").textContent = `Saved ${r.topics.length} topic(s). The next run searches arXiv for these.`; toast("Topics saved.");
+  } catch (e) { toast(e.message); }
+});
 
 // On open, if no run is streaming, show the most recent run instead of an empty page.
 async function loadLastRun() {

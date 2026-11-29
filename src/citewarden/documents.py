@@ -186,6 +186,27 @@ def read_document(path: Path) -> Document:
         return Document(str(path), kind, ex, title=str(meta.get("library", path.stem)), meta=meta,
                         items=items, problems=problems_enc + problems)
 
+    if ext == ".docx":
+        # A Word file is a zip with word/document.xml; read paragraphs without extra dependencies.
+        try:
+            import zipfile
+            from xml.etree import ElementTree as ET
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                xml = z.read("word/document.xml")
+            ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+            paras = []
+            for p in ET.fromstring(xml).iter(f"{ns}p"):
+                txt = "".join(t.text or "" for t in p.iter(f"{ns}t"))
+                if txt.strip():
+                    paras.append(txt)
+            text = "\n\n".join(paras)
+        except Exception as exc:  # noqa: BLE001 - a broken Word file is reported, not fatal
+            return Document(str(path), "notes", Extracted(""), problems=[f"Word file could not be read: {exc}"])
+        ex = extract_text(text)
+        dois, arx = _refs(ex.visible)
+        first = ex.visible.splitlines()[0] if ex.visible else path.stem
+        return Document(str(path), "notes", ex, title=first[:200], dois=dois, arxiv_ids=arx)
+
     if ext == ".pdf":
         try:
             from pypdf import PdfReader

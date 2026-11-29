@@ -1,0 +1,26 @@
+# One-click deploy on Render (free plan): New + → Blueprint → pick this repo.
+# The site runs in public demo mode: no login, web-started runs are rate-limited, emails are
+# simulated (never sent), and the demo library is seeded automatically on every start.
+services:
+  - type: web
+    name: citewarden
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install .
+    startCommand: citewarden serve --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/state
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: CITEWARDEN_PUBLIC_DEMO
+        value: "1"
+      - key: CITEWARDEN_RUNS_PER_HOUR
+        value: "6"
+      - key: OWNER_EMAIL
+        value: owner@example.test
+      - key: GEMINI_API_KEY      # paste in the Render dashboard; never committed
+        sync: false
+      - key: GROQ_API_KEY        # optional fallback model
+        sync: false

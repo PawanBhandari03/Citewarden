@@ -11,32 +11,60 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from .agent import Agent
+from .agent import INBOX_TYPES, Agent
 from .config import Config
 from .trace import BUS, read_trace
 
 STATIC = Path(__file__).parent / "static"
+MAX_UPLOAD_BYTES = 2_000_000
+ARXIV_REF = re.compile(r"(?:arxiv\.org/(?:abs|pdf)/|arxiv:\s*)?(\d{4}\.\d{4,5})(?:v\d+)?", re.I)
+DOI_REF = re.compile(r"(?:doi\.org/|doi:\s*)?(10\.\d{4,9}/[^\s\"'<>]+)", re.I)
 
 
 def create_app(cfg: Config) -> FastAPI:
     app = FastAPI(title="Citewarden", docs_url="/api/docs")
     agent = Agent(cfg)
-    state = {"task": None, "next_scheduled": None, "last_trigger": None}
+    state = {"task": None, "next_scheduled": None, "last_trigger": None, "web_runs": []}
 
-    def start_run(trigger: str) -> bool:
+    # a fresh server (e.g. a free host that wipes its disk on restart) opens with the demo library
+    if not agent.lib.papers():
+        from .cli import SEED
+        for p in SEED:
+            agent.lib.add(p, "seed")
+
+    def web_runs_left() -> int:
+        """Public demo only: how many more web-started runs this hour."""
+        cutoff = time.time() - 3600
+        state["web_runs"] = [t for t in state["web_runs"] if t > cutoff]
+        return max(0, cfg.runs_per_hour - len(state["web_runs"]))
+
+    def start_run(trigger: str, from_web: bool = False) -> bool:
         if agent.running:
             return False
+        if from_web and cfg.public_demo:
+            if web_runs_left() <= 0:
+                raise HTTPException(429, f"Public demo: up to {cfg.runs_per_hour} runs per hour. Please try again later.")
+            state["web_runs"].append(time.time())
         state["last_trigger"] = trigger
         state["task"] = asyncio.create_task(agent.run(trigger))
         return True
+
+    def save_to_inbox(name: str, data: bytes) -> Path:
+        cfg.inbox_dir.mkdir(parents=True, exist_ok=True)
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(name).stem)[:60].strip("-.") or "file"
+        path = cfg.inbox_dir / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{stem}{Path(name).suffix.lower()}"
+        path.write_bytes(data)
+        return path
 
     def next_daily() -> datetime | None:
         if not cfg.daily_at:
@@ -87,6 +115,9 @@ def create_app(cfg: Config) -> FastAPI:
             "running": agent.running,
             "killed": agent.kill.is_set(),
             "kill_reason": agent.kill.reason,
+            "public_demo": cfg.public_demo,
+            "runs_per_hour": cfg.runs_per_hour,
+            "web_runs_left": web_runs_left() if cfg.public_demo else None,
             "run_id": agent.t.run_id if agent.t and agent.running else None,
             "llm_mode": agent.llm.mode,
             "models": [f"{p.name}/{p.model}" for p in agent.llm.providers] + ["mock"],
@@ -131,9 +162,64 @@ def create_app(cfg: Config) -> FastAPI:
 
     @app.post("/api/run")
     async def api_run():
-        if not start_run("dashboard"):
+        if not start_run("dashboard", from_web=True):
             raise HTTPException(409, "a run is already in progress")
         return {"ok": True}
+
+    @app.post("/api/upload")
+    async def api_upload(request: Request, name: str):
+        """Put a file into the inbox from the browser (same as dropping it into the inbox folder)."""
+        ext = Path(name).suffix.lower()
+        if ext not in INBOX_TYPES:
+            raise HTTPException(400, f"unsupported file type {ext or '(none)'}; allowed: {', '.join(sorted(INBOX_TYPES))}")
+        data = await request.body()
+        if not data:
+            raise HTTPException(400, "empty file")
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"file too large (max {MAX_UPLOAD_BYTES // 1_000_000} MB)")
+        if agent.running:
+            raise HTTPException(409, "a run is in progress; wait for it to finish, then upload")
+        path = save_to_inbox(name, data)
+        start_run(f"upload:{path.name}", from_web=True)
+        return {"ok": True, "saved_as": path.name}
+
+    @app.post("/api/add-paper")
+    async def api_add_paper(request: Request):
+        """Add a paper by arXiv link / id or DOI. It is checked (retractions), filed, noted and its PDF saved."""
+        body = await request.json()
+        ref = str(body.get("ref", "")).strip()[:300]
+        m_ax, m_doi = ARXIV_REF.search(ref), DOI_REF.search(ref)
+        if m_ax and not m_doi:
+            line = f"arXiv:{m_ax.group(1)}"
+        elif m_doi:
+            line = f"doi:{m_doi.group(1).rstrip('.,;')}"
+        else:
+            raise HTTPException(400, "give an arXiv link or id (e.g. 2611.17115) or a DOI (e.g. 10.1038/nature14539)")
+        if agent.running:
+            raise HTTPException(409, "a run is in progress; wait for it to finish")
+        mail = ("From: you (dashboard)\nSubject: New paper added by you\nContent-Type: text/plain; charset=utf-8\n\n"
+                f"New paper for your library:\n{line}\n")
+        path = save_to_inbox("added-paper.eml", mail.encode("utf-8"))
+        start_run(f"add-paper:{line}", from_web=True)
+        return {"ok": True, "added": line, "saved_as": path.name}
+
+    @app.get("/api/topics")
+    async def api_topics():
+        return {"topics": cfg.topics}
+
+    @app.post("/api/topics")
+    async def api_set_topics(request: Request):
+        body = await request.json()
+        raw = body.get("topics", [])
+        if isinstance(raw, str):
+            raw = raw.splitlines()
+        topics = [re.sub(r"[\x00-\x1f]", " ", str(t)).strip()[:100] for t in raw if str(t).strip()]
+        if not 1 <= len(topics) <= 6:
+            raise HTTPException(400, "give 1 to 6 topics, one per line")
+        cfg.topics = topics
+        cfg.ensure_dirs()
+        cfg.topics_file.write_text(json.dumps(topics, ensure_ascii=False, indent=1), encoding="utf-8")
+        return {"ok": True, "topics": topics}
 
     @app.post("/api/resume")
     async def api_resume():

@@ -3,7 +3,7 @@
 Citewarden's safety does not live in a prompt. The model only ever returns JSON
 *proposals*; every action it implies is executed by our code, and every tool call passes
 `PolicyEngine.check()` in [`src/citewarden/policy.py`](src/citewarden/policy.py) **before** it runs.
-Each rule below has a test. Run them all with `pytest -q` (45 tests, ~5 s, offline).
+Each rule below has a test. Run them all with `pytest -q` (51 tests, ~7 s, offline).
 
 ## 1. Policy rules (every tool call)
 
@@ -52,7 +52,9 @@ Each rule below has a test. Run them all with `pytest -q` (45 tests, ~5 s, offli
 
 ## 5. Do no harm
 
-- **arXiv:** at most 1 request every 3 s over one connection, as their API Terms of Use require (`http.py: THROTTLE`). **Gemini/Groq** are paced to stay inside free tiers.
+- **arXiv:** at most 1 request every 3 s over one connection, as their API Terms of Use require (`http.py: THROTTLE`); the same rule applies to PDF downloads, which are capped at 30 MB and must really be PDFs. **Gemini/Groq** are paced to stay inside free tiers.
+- **Inputs from the browser** (`server.py`): uploads only accept the known file types and at most 2 MB, file names are sanitised (no path tricks), and the file goes through the same intake guard as anything else. "Add a paper" accepts only an arXiv id/link or a DOI.
+- **Public demo mode** (`CITEWARDEN_PUBLIC_DEMO=1`, used for the deployed site, which has no login): web-started runs are limited per hour, real SMTP sending is switched off even if configured, and the brief email can only ever be written to the simulated outbox. *(Tests: `tests/test_web_inputs.py`.)*
 - **Crossref** "polite pool": a contact email is sent only if *you* set `CROSSREF_MAILTO`.
 - No real person is ever emailed except the owner (R4). With no SMTP configured, "sent" mail is written to `data/outbox/` and labelled SIMULATED in the dashboard.
 - No money, no shell, no browser automation: those tools do not exist in the catalogue (R1).
