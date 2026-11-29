@@ -49,7 +49,7 @@ STAGES = ["intake", "discover", "triage", "notes", "integrity", "brief", "delive
 # trace events that mean "a human did something"; none can happen inside a run by design:
 # approvals are executed later, in their own approval-<id> trace
 HUMAN_EVENTS = {"approval.granted", "human.input"}
-AUTOMATIC_TRIGGERS = ("schedule", "inbox:")
+AUTOMATIC_TRIGGERS = ("schedule", "inbox:", "startup:")
 
 
 def is_automatic(trigger: str) -> bool:

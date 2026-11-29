@@ -37,7 +37,8 @@ def create_app(cfg: Config) -> FastAPI:
     state = {"task": None, "next_scheduled": None, "last_trigger": None, "web_runs": []}
 
     # a fresh server (e.g. a free host that wipes its disk on restart) opens with the demo library
-    if not agent.lib.papers():
+    fresh = not agent.lib.papers()
+    if fresh:
         from .cli import SEED
         for p in SEED:
             agent.lib.add(p, "seed")
@@ -98,6 +99,10 @@ def create_app(cfg: Config) -> FastAPI:
     @app.on_event("startup")
     async def _startup() -> None:
         asyncio.create_task(scheduler())
+        # A brand-new server (a fresh deploy on a free host) does one unattended run by itself, so the
+        # first visitor sees real results instead of an empty dashboard. Respects the kill switch.
+        if fresh and cfg.public_demo and not agent.kill.is_set():
+            start_run("startup:fresh server")
 
     @app.middleware("http")
     async def no_stale_ui(request: Request, call_next):

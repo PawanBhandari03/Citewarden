@@ -77,9 +77,10 @@ def test_topics_are_validated_and_saved(project):
 def test_public_demo_limits_web_runs(project):
     project.public_demo, project.runs_per_hour = True, 1
     with TestClient(create_app(project)) as c:
+        wait_for_runs(c, 1)                       # the fresh server's own startup run (not counted)
         assert c.get("/api/state").json()["web_runs_left"] == 1
         assert c.post("/api/run").status_code == 200
-        wait_for_runs(c, 1)
+        wait_for_runs(c, 2)
         r = c.post("/api/run")
         assert r.status_code == 429 and "per hour" in r.json()["detail"]
 
@@ -96,3 +97,11 @@ def test_dashboard_script_has_no_syntax_errors():
     app_js = Path(__file__).resolve().parents[1] / "src" / "citewarden" / "static" / "app.js"
     r = subprocess.run([node, "--check", str(app_js)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_fresh_public_server_runs_once_by_itself(project):
+    project.public_demo = True
+    with TestClient(create_app(project)) as c:
+        runs = wait_for_runs(c, 1)
+        assert runs[0]["trigger"] == "startup:fresh server"
+        assert any(p["integrity"] == "retracted" for p in c.get("/api/library").json())
