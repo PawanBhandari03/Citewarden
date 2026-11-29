@@ -18,6 +18,9 @@ thrown at it.
 [![Track](https://img.shields.io/badge/Agentware%202026-Research%20%26%20Study-4f46e5)](.agentware.toml)
 [![No key needed](https://img.shields.io/badge/runs%20with-no%20API%20key-0f172a)](#quickstart)
 
+### 🌐 Live demo: **[citewarden.onrender.com](https://citewarden.onrender.com)**
+<sub>Public demo on a free server: no login · up to 6 runs per hour · emails simulated · upload your own file or paste an arXiv/DOI link · if it was asleep, the first load takes up to a minute</sub>
+
 [Quickstart](#quickstart) · [How it works](#how-it-works) · [Safety](#safety-enforced-in-code) · [Trap Pack](#trap-pack-results) · [Rubric map](#how-it-maps-to-the-judging-rubric) · [Docs](#documentation)
 
 <img src="docs/images/dashboard-control-room.png" width="920" alt="Citewarden control room: live run timeline, stat tiles and every action with its policy verdict">
@@ -323,6 +326,8 @@ Chrome, Edge, Firefox and Safari.
 ---
 
 ## Deploy your own (free)
+
+The live demo above runs exactly this setup.
 
 [`render.yaml`](render.yaml) deploys the dashboard on Render's free plan: **New + → Blueprint → this repo**, then
 paste `GEMINI_API_KEY` (and optionally `GROQ_API_KEY`) in Render's environment settings. The site runs in
