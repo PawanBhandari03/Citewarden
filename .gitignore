@@ -25,3 +25,4 @@ trap-pack-src/
 tests/trap_pack/sandbox/
 inbox/
 Script.pdf
+Script_source.py
