@@ -147,7 +147,9 @@ def create_app(cfg: Config) -> FastAPI:
                 "arxiv": "LIVE" if not cfg.offline else "RECORDED",
                 "crossref": "LIVE" if not cfg.offline else "RECORDED",
                 "keenable": ("LIVE" if cfg.keenable_key else "OFF (no key)") if not cfg.offline else "RECORDED",
-                "llm": "LIVE (Gemini free tier)" if agent.llm.mode == "live" else "MOCK (deterministic, no key)",
+                "llm": "LIVE (Gemini free tier)" if agent.llm.mode == "live" else (
+                    "MOCK (forced by --mock or CITEWARDEN_MOCK)" if cfg.force_mock
+                    else "MOCK (no GEMINI_API_KEY or GROQ_API_KEY found)"),
                 "email": "SMTP" if cfg.smtp_host else ("OUTBOX FILE (simulated)" if cfg.owner_email else "OFF"),
             },
         }
