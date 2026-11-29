@@ -1,6 +1,6 @@
 # Optional route. The README's Python route is the main one.
 #   docker build -t citewarden .
-#   docker run --rm -p 8765:8765 --env-file .env citewarden          # dashboard
+#   docker run --rm -p 8765:8765 --env-file .env citewarden          # dashboard (mock model if no keys)
 #   docker run --rm citewarden citewarden run --mock --offline        # one offline run
 FROM python:3.11-slim
 WORKDIR /app
@@ -13,4 +13,5 @@ COPY demo ./demo
 COPY tests ./tests
 RUN citewarden seed
 EXPOSE 8765
-CMD ["citewarden", "serve", "--mock", "--host", "0.0.0.0", "--port", "8765"]
+# Uses Gemini/Groq when their keys are set, the mock model otherwise. $PORT is set by hosts like Render.
+CMD ["sh", "-c", "citewarden serve --host 0.0.0.0 --port ${PORT:-8765}"]
