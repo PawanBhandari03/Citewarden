@@ -34,7 +34,10 @@ const ago = (iso) => { if (!iso) return ""; const s = (Date.now() - new Date(iso
 // light is the default; the choice is remembered per browser
 const setTheme = (t) => {
   document.documentElement.dataset.theme = t; localStorage.setItem("cw-theme-v2", t);
-  $("#btn-theme").textContent = t === "dark" ? "☀" : "☾"; $("#btn-theme").title = t === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  const sun = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  const moon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>';
+  $("#btn-theme").innerHTML = t === "dark" ? sun : moon;
+  $("#btn-theme").title = t === "dark" ? "Switch to light theme" : "Switch to dark theme";
 };
 setTheme(localStorage.getItem("cw-theme-v2") || "light");
 $("#btn-theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
@@ -373,6 +376,9 @@ async function loadRuns() {
       <span>kept <b>${end.kept}</b></span><span>alerts <b>${end.alerts}</b></span><span>quarantined <b>${end.quarantined}</b></span><span>human actions <b>${end.human_actions_during_run ?? 0}</b></span><span>time <b>${end.elapsed_s}s</b></span>` : "";
     drawReplay();
   }));
+  // open on the most recent run instead of an empty player
+  const first = $("#run-list button");
+  if (first && !RP.events.length) first.click(); else drawReplay();
 }
 function drawReplay() {
   const shown = RP.events.slice(0, RP.i);
@@ -407,7 +413,8 @@ async function refreshState() {
   banner.hidden = !st.public_demo;
   if (st.public_demo) banner.textContent = `Public demo · up to ${st.runs_per_hour} runs per hour (${st.web_runs_left} left) · `
     + "emails are simulated and never sent · the library resets when the server restarts";
-  if (st.killed && !st.running) setStatus("killed", "killed · scheduler paused");
+  $("#status").title = st.killed ? "Kill switch is set: scheduled and inbox runs are paused until you press Resume" : "";
+  if (st.killed && !st.running) setStatus("killed", "killed · paused");
   else if (!st.running && S.status === "killed" && !st.killed) setStatus("idle");
   const alerts = ALERTS.reduce((n, k) => n + (st.library.by_integrity[k] || 0), 0);
   $("#c-alerts").textContent = alerts; $("#c-alerts").classList.toggle("zero", !alerts);
@@ -425,14 +432,14 @@ async function loadAbout() {
 async function uploadFile(file) {
   if (!file) return;
   if (file.size > 2_000_000) return toast("That file is larger than 2 MB.");
-  $("#drop-text").innerHTML = `Uploading <b>${esc(file.name)}</b>…`;
+  $("#drop-text").innerHTML = `<b>Uploading…</b><small>${esc(file.name)}</small>`;
   try {
     const r = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail || r.statusText);
     toast(`${file.name} is in the inbox. A run has started.`);
   } catch (e) { toast(e.message); }
-  $("#drop-text").innerHTML = `<b>Choose a file</b> or drop it here<br><small class="muted">email, web page, PDF, Word, reading list, notes, transcript · max 2 MB</small>`;
+  $("#drop-text").innerHTML = `<b>Upload a file</b><small>Email, web page, PDF, Word, notes · 2 MB</small>`;
   $("#upload").value = "";
 }
 $("#upload").addEventListener("change", (e) => uploadFile(e.target.files[0]));

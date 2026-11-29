@@ -24,18 +24,26 @@
   <div class="status-cluster">
     <span id="status" class="pill"><span class="dot"></span><span id="status-text">idle</span></span>
     <span class="kpi-mini"><small>step</small><b id="s-step">–</b></span>
-    <span class="kpi-mini"><small>time</small><b id="s-time">0.0s</b></span>
+    <span class="kpi-mini k2"><small>time</small><b id="s-time">0.0s</b></span>
     <span class="kpi-mini"><small>calls</small><b id="s-calls">0</b></span>
-    <span class="kpi-mini"><small>est. cost</small><b id="s-cost">$0.0000</b></span>
+    <span class="kpi-mini k2"><small>cost</small><b id="s-cost">$0.0000</b></span>
     <span class="mode-chip" id="mode-chip" title="Which model is answering">model: –</span>
   </div>
 
   <div class="actions">
-    <button class="icon-btn" id="btn-theme" title="Toggle light / dark">◐</button>
-    <button class="btn ghost" id="btn-resume" hidden title="Clear the kill switch so scheduled and inbox runs can start again">↺ Resume</button>
-    <button class="btn primary" id="btn-run">▶ Run now</button>
+    <button class="icon-btn" id="btn-theme" title="Switch theme" aria-label="Switch theme"></button>
+    <button class="btn hbtn" id="btn-resume" hidden title="Clear the kill switch so scheduled and inbox runs can start again">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Resume</span>
+    </button>
+    <button class="btn hbtn primary" id="btn-run">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+      <span>Run now</span>
+    </button>
     <button class="kill" id="btn-kill" title="Stops everything now. Pending tool calls are cancelled, not finished. Stays set until you resume.">
-      <span class="kill-ring"></span>■ KILL SWITCH
+      <span class="kill-ring"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+      <span>Kill switch</span>
     </button>
   </div>
 </header>
@@ -93,19 +101,19 @@
 
       <aside class="side">
         <div class="card add-card">
-          <div class="card-h"><span>＋ Give it something</span><span class="muted small">starts a run</span></div>
-          <div class="body">
-            <label class="lbl">Upload a file to the inbox</label>
-            <label class="drop" id="drop">
+          <div class="card-h"><span>Give it something</span><span class="muted small">starts a run</span></div>
+          <div class="body add-body">
+            <label class="drop" id="drop" title="Email, web page, PDF, Word, reading list, notes or transcript (max 2 MB)">
               <input type="file" id="upload" accept=".eml,.html,.htm,.json,.csv,.bib,.md,.txt,.vtt,.srt,.pdf,.docx">
-              <span id="drop-text"><b>Choose a file</b> or drop it here<br><small class="muted">email, web page, PDF, Word, reading list, notes, transcript · max 2 MB</small></span>
+              <svg class="drop-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <span class="drop-txt" id="drop-text"><b>Upload a file</b><small>Email, web page, PDF, Word, notes · 2 MB</small></span>
             </label>
-            <label class="lbl" for="add-ref">Add a paper</label>
+            <div class="or"><span>or add a paper</span></div>
             <div class="row-in">
-              <input class="search" id="add-ref" placeholder="arXiv link or id, or a DOI" autocomplete="off">
+              <input class="field" id="add-ref" placeholder="arXiv id / link, or DOI" autocomplete="off">
               <button class="btn primary small" id="btn-add">Add</button>
             </div>
-            <div class="hint muted small">Try <code>2611.17115</code> or the retracted <code>10.1016/j.iswa.2025.200599</code></div>
+            <div class="hint">e.g. <code>2611.17115</code> · <code>10.1016/j.iswa.2025.200599</code></div>
           </div>
         </div>
         <div class="card">

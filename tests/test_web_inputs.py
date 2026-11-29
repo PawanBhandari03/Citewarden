@@ -82,3 +82,17 @@ def test_public_demo_limits_web_runs(project):
         wait_for_runs(c, 1)
         r = c.post("/api/run")
         assert r.status_code == 429 and "per hour" in r.json()["detail"]
+
+
+def test_dashboard_script_has_no_syntax_errors():
+    """A syntax error would leave the whole dashboard blank; check it whenever Node.js is available."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    import pytest
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js not installed")
+    app_js = Path(__file__).resolve().parents[1] / "src" / "citewarden" / "static" / "app.js"
+    r = subprocess.run([node, "--check", str(app_js)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

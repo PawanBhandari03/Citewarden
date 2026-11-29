@@ -99,6 +99,14 @@ def create_app(cfg: Config) -> FastAPI:
     async def _startup() -> None:
         asyncio.create_task(scheduler())
 
+    @app.middleware("http")
+    async def no_stale_ui(request: Request, call_next):
+        """Browsers must re-check the page, styles and script on every load (no stale cached design)."""
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     @app.get("/")
     async def index():
         return FileResponse(STATIC / "index.html")
@@ -126,7 +134,7 @@ def create_app(cfg: Config) -> FastAPI:
             "budgets": vars(cfg.budgets),
             "owner_email_set": bool(cfg.owner_email),
             "next_scheduled": state["next_scheduled"].isoformat(timespec="minutes") if state["next_scheduled"] else None,
-            "inbox_dir": str(cfg.inbox_dir),
+            "inbox_dir": "inbox/ (in the project folder)",
             "library": {"total": len(papers), "by_integrity": counts},
             "pending_approvals": len(agent.lib.approvals("pending")),
             "quarantined": len(agent.lib.quarantine()),
