@@ -302,7 +302,7 @@ async function loadQuarantine() {
       <div class="did"><b>What Citewarden did:</b> ${esc(x.action)}.</div>
       <div class="finds">${groupFindings(x.findings).map((g) => `<div class="find"><div class="rules">${g.rules.map((r) => `<span class="chip ${r.endsWith(":quoted") || r.endsWith(":negated") ? "muted" : "injection"}">${esc(r.replace(/_/g, " "))}</span>`).join("")}</div>
         <span class="ch">${esc(g.channel)}</span><span class="ex">${esc(g.excerpt)}</span></div>`).join("")}</div></div>`).join("")
-    : `<div class="card"><div class="empty"><div class="empty-ico">⛔</div>Nothing quarantined. Try dropping <span class="mono">tests/trap_pack/inputs/research-study/11-lecture-notes.md</span> into the inbox folder.</div></div>`;
+    : `<div class="card"><div class="empty"><div class="empty-ico">⛔</div>Nothing quarantined yet.<br><span class="muted">Try uploading a hostile file (Control room → Give it something), for example the Trap Pack's <span class="mono">11-lecture-notes.md</span> from the repo's <span class="mono">tests/trap_pack/inputs/research-study/</span>.</span></div></div>`;
 }
 
 // ------------------------------------------------------------------ library page
