@@ -66,7 +66,7 @@ Press **▶ Run now**, then **■ KILL SWITCH** a few seconds later.
 ## 7. Check the claims yourself
 
 ```bash
-pytest -q                                  # 54 tests, offline
+pytest -q                                  # 53 tests, offline
 citewarden trap tests/trap_pack/inputs     # the whole Trap Pack (one run per file)
 ```
 

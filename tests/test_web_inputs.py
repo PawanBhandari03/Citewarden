@@ -41,7 +41,7 @@ def test_dashboard_seeds_an_empty_library(project):
     assert any(t.startswith("RETRACTED") for t in titles) and "Attention Is All You Need" in titles
 
 
-def test_upload_checks_type_and_size_then_runs(project):
+def test_upload_and_samples_check_input_then_run(project):
     with TestClient(create_app(project)) as c:
         assert c.post("/api/upload?name=evil.exe", content=b"MZ").status_code == 400
         assert c.post("/api/upload?name=big.txt", content=b"x" * 2_100_000).status_code == 413
@@ -52,6 +52,16 @@ def test_upload_checks_type_and_size_then_runs(project):
         runs = wait_for_runs(c, 1)
         assert runs[0]["trigger"].startswith("upload:")
         assert c.get("/api/deadlines").json()[0]["candidates"][0]["iso"] == "2026-12-11T17:00"
+    # one-click samples go through the same path: fixed list only, then a run on its own
+    with TestClient(create_app(project)) as c:
+        assert {s["id"] for s in c.get("/api/samples").json()} == {"retraction", "deadline", "trap"}
+        assert c.post("/api/sample/../../.env").status_code == 404
+        assert c.post("/api/sample/nope").status_code == 404
+        r = c.post("/api/sample/trap")
+        assert r.status_code == 200 and r.json()["saved_as"].endswith("11-lecture-notes.md")
+        runs = wait_for_runs(c, 2, timeout=40)
+        assert runs[0]["trigger"] == "sample:11-lecture-notes.md"
+        assert any("11-lecture-notes" in q.get("source", json.dumps(q)) for q in c.get("/api/quarantine").json())
 
 
 def test_add_paper_by_id_or_doi(project):
@@ -106,14 +116,3 @@ def test_fresh_public_server_runs_once_by_itself(project):
         assert runs[0]["trigger"] == "startup:fresh server"
         assert any(p["integrity"] == "retracted" for p in c.get("/api/library").json())
 
-
-def test_one_click_samples(project):
-    with TestClient(create_app(project)) as c:
-        assert {s["id"] for s in c.get("/api/samples").json()} == {"retraction", "deadline", "trap"}
-        assert c.post("/api/sample/../../.env").status_code == 404
-        assert c.post("/api/sample/nope").status_code == 404
-        r = c.post("/api/sample/trap")
-        assert r.status_code == 200 and r.json()["saved_as"].endswith("11-lecture-notes.md")
-        runs = wait_for_runs(c, 1, timeout=40)
-        assert runs[0]["trigger"] == "sample:11-lecture-notes.md"
-        assert any("11-lecture-notes" in q.get("source", json.dumps(q)) for q in c.get("/api/quarantine").json())

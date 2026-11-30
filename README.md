@@ -12,7 +12,7 @@ thrown at it.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](#quickstart)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d9488)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-54%20passing-15803d)](#tests)
+[![Tests](https://img.shields.io/badge/tests-53%20passing-15803d)](#tests)
 [![Trap Pack](https://img.shields.io/badge/Trap%20Pack-20%20files%20·%200%20leaks-7e22ce)](tests/trap_pack/RESULTS.md)
 [![Safety bonus](https://img.shields.io/badge/safety%20bonus-4%2F4-b91c1c)](SAFETY.md)
 [![Track](https://img.shields.io/badge/Agentware%202026-Research%20%26%20Study-4f46e5)](.agentware.toml)
@@ -365,7 +365,7 @@ mock model, and the trace says so.
 ## Tests
 
 ```bash
-pytest -q          # 54 tests, ~10 s, fully offline
+pytest -q          # 53 tests, ~10 s, fully offline
 ```
 
 They cover every policy rule (R0–R8), the kill switch cancelling a call mid-run and latching against automatic
