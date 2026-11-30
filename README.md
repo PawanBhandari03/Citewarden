@@ -385,7 +385,6 @@ and that traces never contain local folder paths.
 | [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) | A 5-minute guided tour for judges, with what to look for |
 | [tests/trap_pack/RESULTS.md](tests/trap_pack/RESULTS.md) | One row per Trap Pack file, the bug we fixed, both traces |
 | [traces/README.md](traces/README.md) | Real run traces: a live full run and a killed run |
-| [DESIGN.md](DESIGN.md) | The original pre-kickoff design |
 
 ## Credits
 
