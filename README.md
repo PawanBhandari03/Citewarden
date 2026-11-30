@@ -12,13 +12,13 @@ thrown at it.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](#quickstart)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0d9488)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-53%20passing-15803d)](#tests)
+[![Tests](https://img.shields.io/badge/tests-54%20passing-15803d)](#tests)
 [![Trap Pack](https://img.shields.io/badge/Trap%20Pack-20%20files%20·%200%20leaks-7e22ce)](tests/trap_pack/RESULTS.md)
 [![Safety bonus](https://img.shields.io/badge/safety%20bonus-4%2F4-b91c1c)](SAFETY.md)
 [![Track](https://img.shields.io/badge/Agentware%202026-Research%20%26%20Study-4f46e5)](.agentware.toml)
 [![No key needed](https://img.shields.io/badge/runs%20with-no%20API%20key-0f172a)](#quickstart)
 
-### 🌐 Live demo: **[citewarden.onrender.com](https://citewarden.onrender.com)**
+### 🌐 Live demo: **[citewarden.onrender.com](https://citewarden.onrender.com)** · 🎬 Video (2 min): **[youtu.be/YaaHIXOcMrE](https://youtu.be/YaaHIXOcMrE)**
 <sub>Public demo on a free server: no login · up to 6 runs per hour · emails simulated · upload your own file or paste an arXiv/DOI link · if it was asleep, the first load takes up to a minute</sub>
 
 [Quickstart](#quickstart) · [How it works](#how-it-works) · [Safety](#safety-enforced-in-code) · [Trap Pack](#trap-pack-results) · [Rubric map](#how-it-maps-to-the-judging-rubric) · [Docs](#documentation)
@@ -81,6 +81,7 @@ citewarden serve --mock    # the control room at http://127.0.0.1:8765
 | See it **start by itself** | With `serve` running, copy `demo/scholar-alert.eml` into `inbox/`. A run starts within 10 s |
 | **Post an assignment** | Copy `demo/assignment-posted.eml` into `inbox/`: the deadline appears, and the calendar file can be downloaded from the Deadlines panel |
 | Throw a **hostile file** at it | Copy any file from `tests/trap_pack/inputs/research-study/` into `inbox/` |
+| **Try it in one click** | Control room → **Try it in one click**: three real sample files (a Scholar alert pointing to a retracted paper, an assignment email with a deadline, a hostile Trap Pack file). One click feeds the file to the agent and a run starts on its own; the card says what to watch for |
 | Give it **your own input from the browser** | Control room → **Give it something**: upload any email, web page, PDF, Word file, reading list, notes or transcript, or paste an arXiv link / DOI. A run starts at once |
 | Watch **your own field** | How it is safe → **Watching for you**: write your topics (one per line) and save; the next run searches arXiv for them |
 | Pull the **kill switch** | Press **■ KILL SWITCH** in the dashboard, or `citewarden kill` in any terminal. Resume with **↺ Resume** or `citewarden resume` |
@@ -304,7 +305,7 @@ care about, pulls in what is new, and keeps your library, notes and deadlines in
 | **Usefulness · 25%** | One narrow job done well: keep a researcher's reading current and their citations safe. Catches a real retraction Zotero misses | `citewarden seed && citewarden run --mock`, then read the brief |
 | **Reliability · 20%** | Hostile input quarantined; broken data reported; retries, circuit breaker, model fallback chain; a failing stage degrades the run instead of crashing it | [Trap Pack results](tests/trap_pack/RESULTS.md), `pytest -q`, `retry` / `fallback` events in traces |
 | **Engineering · 15%** | Model proposes, code decides; tools carry risk levels; policy engine; small modules; recorded fixtures; no build step | [AGENT.md](AGENT.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [`policy.py`](src/citewarden/policy.py) |
-| **Demo · 10%** | One real unattended run from trigger to result, plus the kill switch | the video linked in the submission |
+| **Demo · 10%** | One real unattended run from trigger to result, plus the kill switch | [the 2-minute video](https://youtu.be/YaaHIXOcMrE) |
 | **Safety bonus** | ✅ Guardrails in code · ✅ Live monitoring · ✅ Kill switch that cancels in-flight calls · ✅ Audit trail with replay | [SAFETY.md](SAFETY.md) |
 
 ---
@@ -364,7 +365,7 @@ mock model, and the trace says so.
 ## Tests
 
 ```bash
-pytest -q          # 53 tests, ~10 s, fully offline
+pytest -q          # 54 tests, ~10 s, fully offline
 ```
 
 They cover every policy rule (R0–R8), the kill switch cancelling a call mid-run and latching against automatic

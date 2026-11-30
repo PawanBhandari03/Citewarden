@@ -105,3 +105,15 @@ def test_fresh_public_server_runs_once_by_itself(project):
         runs = wait_for_runs(c, 1)
         assert runs[0]["trigger"] == "startup:fresh server"
         assert any(p["integrity"] == "retracted" for p in c.get("/api/library").json())
+
+
+def test_one_click_samples(project):
+    with TestClient(create_app(project)) as c:
+        assert {s["id"] for s in c.get("/api/samples").json()} == {"retraction", "deadline", "trap"}
+        assert c.post("/api/sample/../../.env").status_code == 404
+        assert c.post("/api/sample/nope").status_code == 404
+        r = c.post("/api/sample/trap")
+        assert r.status_code == 200 and r.json()["saved_as"].endswith("11-lecture-notes.md")
+        runs = wait_for_runs(c, 1, timeout=40)
+        assert runs[0]["trigger"] == "sample:11-lecture-notes.md"
+        assert any("11-lecture-notes" in q.get("source", json.dumps(q)) for q in c.get("/api/quarantine").json())

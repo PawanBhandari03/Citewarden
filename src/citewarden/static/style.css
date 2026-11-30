@@ -357,6 +357,26 @@ article.paper .md { max-width: 880px; margin: 0 auto; }
 .checks { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
 .checks li::before { content: "✓"; color: var(--ok); font-weight: 800; margin-right: 10px; }
 
+/* ------------------------------------------------------------------ one-click samples */
+.try-card { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.try-body { display: grid; gap: 8px; }
+.try { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; text-align: left; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--card-2); color: var(--ink); cursor: pointer; font: inherit;
+  transition: border-color .15s, background .15s, transform .15s; }
+.try:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+.try:disabled { opacity: .55; cursor: not-allowed; }
+.try-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; font-weight: 800; font-size: 16px; }
+.try-ico.r { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-line); }
+.try-ico.d { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-line); }
+.try-ico.t { background: var(--violet-bg); color: var(--violet); border: 1px solid var(--violet-line); }
+.try-txt { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; flex: 1; }
+.try-txt b { font-weight: 650; }
+.try-txt small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.try-go { flex: none; font-size: 12px; font-weight: 700; color: var(--accent-strong); }
+[data-theme="dark"] .try-go { color: var(--accent); }
+.try-watch { font-size: 12px; color: var(--ink-2); background: var(--card-2); border: 1px dashed var(--line-2); border-radius: 10px; padding: 8px 10px; }
+.try-watch.on { border-style: solid; border-color: var(--accent-line); background: var(--accent-soft); color: var(--ink); }
+
 /* ------------------------------------------------------------------ add input card, topics, demo banner */
 .add-body { display: grid; gap: 12px; }
 .drop { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px dashed var(--line-2); border-radius: 12px;

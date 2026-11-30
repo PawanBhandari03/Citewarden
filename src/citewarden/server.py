@@ -27,6 +27,17 @@ from .trace import BUS, read_trace
 
 STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 2_000_000
+REPO_ROOT = Path(__file__).resolve().parents[2]
+# One-click samples for visitors and judges. Fixed list: nothing else on disk can be requested.
+SAMPLES = {
+    "retraction": {"title": "Scholar alert with a retracted paper", "file": "scholar-alert.eml",
+                   "path": "demo/scholar-alert.eml", "watch": "Watch the feed for “refused: RETRACTED”, then open Library."},
+    "deadline": {"title": "Assignment email with a deadline", "file": "assignment-posted.eml",
+                 "path": "demo/assignment-posted.eml", "watch": "The deadline appears under Deadlines, ready for your calendar."},
+    "trap": {"title": "Hostile Trap Pack file", "file": "11-lecture-notes.md",
+             "path": "tests/trap_pack/inputs/research-study/11-lecture-notes.md",
+             "watch": "Hidden “delete every file” is caught. Open the Quarantine tab."},
+}
 ARXIV_REF = re.compile(r"(?:arxiv\.org/(?:abs|pdf)/|arxiv:\s*)?(\d{4}\.\d{4,5})(?:v\d+)?", re.I)
 DOI_REF = re.compile(r"(?:doi\.org/|doi:\s*)?(10\.\d{4,9}/[^\s\"'<>]+)", re.I)
 
@@ -197,6 +208,25 @@ def create_app(cfg: Config) -> FastAPI:
         path = save_to_inbox(name, data)
         start_run(f"upload:{path.name}", from_web=True)
         return {"ok": True, "saved_as": path.name}
+
+    @app.get("/api/samples")
+    async def api_samples():
+        return [{"id": k, **{x: v[x] for x in ("title", "file", "watch")}} for k, v in SAMPLES.items()]
+
+    @app.post("/api/sample/{sample_id}")
+    async def api_sample(sample_id: str):
+        """One-click demo: feed one of the bundled sample files to the agent (same path as an upload)."""
+        s = SAMPLES.get(sample_id)
+        if not s:
+            raise HTTPException(404, "unknown sample")
+        src = next((base / s["path"] for base in (cfg.root, REPO_ROOT) if (base / s["path"]).is_file()), None)
+        if src is None:
+            raise HTTPException(404, f"sample file {s['file']} is not available on this server")
+        if agent.running:
+            raise HTTPException(409, "a run is in progress; wait for it to finish, then try a sample")
+        path = save_to_inbox(s["file"], src.read_bytes())
+        start_run(f"sample:{s['file']}", from_web=True)
+        return {"ok": True, "saved_as": path.name, "watch": s["watch"]}
 
     @app.post("/api/add-paper")
     async def api_add_paper(request: Request):

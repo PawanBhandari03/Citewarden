@@ -455,6 +455,15 @@ async function addPaper() {
     toast(`Added ${r.added}. A run has started: it will check, file, note and save it.`); $("#add-ref").value = "";
   } catch (e) { toast(e.message); }
 }
+$$("#samples .try").forEach((b) => b.addEventListener("click", async () => {
+  $$("#samples .try").forEach((x) => (x.disabled = true));
+  try {
+    const r = await api(`/api/sample/${b.dataset.sample}`, { method: "POST" });
+    $("#try-watch").textContent = r.watch; $("#try-watch").classList.add("on");
+    toast(`${b.querySelector("b").textContent}: sent to the agent. A run has started on its own.`);
+  } catch (e) { toast(e.message); }
+  setTimeout(() => $$("#samples .try").forEach((x) => (x.disabled = false)), 1500);
+}));
 $("#btn-add").addEventListener("click", addPaper);
 $("#add-ref").addEventListener("keydown", (e) => { if (e.key === "Enter") addPaper(); });
 $("#btn-topics").addEventListener("click", async () => {
